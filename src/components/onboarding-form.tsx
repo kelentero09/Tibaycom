@@ -16,7 +16,8 @@ const slugify = (value: string) =>
     .normalize('NFKD')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 30);
+    .slice(0, 30)
+    .replace(/-+$/, ''); // cutting at 30 characters can leave a trailing hyphen, which is not a valid link
 
 export function OnboardingForm({ defaultName, siteHost }: { defaultName: string; siteHost: string }) {
   const [businessName, setBusinessName] = useState(defaultName);
@@ -59,7 +60,7 @@ export function OnboardingForm({ defaultName, siteHost }: { defaultName: string;
           }}
         />
       </Field>
-      <Field label="Profile link" htmlFor="username" required hint={`${siteHost}/p/${username || 'your-name'}`}>
+      <Field label="Profile link" htmlFor="username" required hint={`${siteHost}/p/${username || 'your-name'} — if this link is taken we pick the closest free one for you.`}>
         <Input
           id="username"
           value={username}

@@ -68,13 +68,16 @@ describe('authentication and CSRF', () => {
 });
 
 describe('onboarding', () => {
-  it('creates one profile per user and enforces unique, non-reserved usernames', async () => {
+  it('creates one profile per user, rejects reserved usernames and adjusts a taken one to the nearest free link', async () => {
     const input = { username: 'Frank-Builds', intent: 'seeking_clients', businessName: 'Frank Builds', professions: ['mason', 'carpenter'], province: 'Cebu', city: 'Argao' };
     expect((await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'admin' } })).status).toBe(422);
-    expect((await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'pro-alice' } })).status).toBe(409);
-    const created = await call(createProfileRoute, { as: 'frank', body: input });
+    // "pro-alice" belongs to Alice and "pro-alice-2" is taken as well: Frank gets the next free one instead of an error.
+    await env.DB.prepare("UPDATE profiles SET username = 'pro-alice-2' WHERE username = 'pro-bob'").run();
+    const created = await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'Pro-Alice' } });
     expect(created.status).toBe(200);
-    expect(created.data.username).toBe('frank-builds');
+    expect(created.data.username).toBe('pro-alice-3');
+    expect(await count("SELECT COUNT(*) AS n FROM profiles WHERE username = 'pro-alice'")).toBe(1);
+    await env.DB.prepare("UPDATE profiles SET username = 'pro-bob' WHERE username = 'pro-alice-2'").run();
     expect(await count("SELECT COUNT(*) AS n FROM profile_professions WHERE profile_id = (SELECT id FROM profiles WHERE user_id = 'frank')")).toBe(2);
     expect((await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'frank-two' } })).status).toBe(409);
   });
