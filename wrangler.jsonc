@@ -31,5 +31,30 @@
     "PAYPAL_ENV": "live",
     "PAYPAL_PLAN_MONTHLY": "P-3F067946RT163273KNMLU4GI",
     "PAYPAL_PLAN_ANNUAL": "P-2KA0261507654461SNMLU55Y"
+  },
+  // The deployed site: `pnpm run deploy:production`. Bindings and vars are not inherited, so they are repeated here.
+  "env": {
+    "production": {
+      "name": "tibay",
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tibay" }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "tibay", "database_id": "b1d99344-0c1e-439e-8dd6-3cdc0b5c2e29", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "tibay-media" }],
+      "vars": {
+        "APP_ENV": "production",
+        // The free workers.dev address; change to the custom domain when one is added.
+        "PUBLIC_SITE_URL": "https://tibay.kelentero09.workers.dev",
+        "SUPPORT_EMAIL": "support@example.com",
+        "EMAIL_FROM": "Tibay <no-reply@example.com>",
+        // Cloudflare's always-pass TEST key: no bot protection. Replace with a real Turnstile widget before launch.
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+        // SANDBOX plans (created by scripts/paypal-sandbox-setup.mjs): no real money. Going live means
+        // switching these three to "live" and the live plan ids above, plus a live app's secrets.
+        "PAYPAL_ENV": "sandbox",
+        "PAYPAL_PLAN_MONTHLY": "P-4US019474L8699716NMLWQPQ",
+        "PAYPAL_PLAN_ANNUAL": "P-3BF367009J6616749NMLWQPY"
+      }
+    }
   }
 }

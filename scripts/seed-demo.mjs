@@ -6,12 +6,18 @@
 // Unlike `pnpm db:seed` it never deletes your own data: every row it creates has an id starting with `demo_`
 // and every image key contains `/de0de0de-`, so a re-run (or --remove) only touches what it added.
 // Existing profiles only get a photo/cover where they have none, and projects only where they have none.
+//
+//   node scripts/seed-demo.mjs --production            the same sample content on the DEPLOYED site (owner's decision)
+//   node scripts/seed-demo.mjs --production --remove   remove it from the deployed site
+// In production mode the sample accounts cannot be signed in to, no phone numbers are published, real members'
+// profiles are never touched, and no reviews or private requests are created.
 // Photos are freely licensed images from Wikimedia Commons, downloaded once into .wrangler/demo-images/.
 import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { getPlatformProxy } from 'wrangler';
 
-if (process.argv.includes('--remote') || process.env.APP_ENV === 'production') {
+const PROD = process.argv.includes('--production');
+if (!PROD && (process.argv.includes('--remote') || process.env.APP_ENV === 'production')) {
   console.error('Refusing to run: this script is for local development only.');
   process.exit(1);
 }
@@ -39,26 +45,43 @@ const day = (msAgo) => new Date(now - msAgo).toISOString().slice(0, 10);
 /* Images                                                              */
 /* ------------------------------------------------------------------ */
 const IMAGE_SETS = {
-  house: ['modern house Philippines', 'bungalow house Philippines', 'two storey house residential', 'modern residential house exterior'],
-  construction: ['house under construction Philippines', 'concrete hollow blocks construction', 'reinforced concrete construction site', 'building construction scaffolding'],
-  interior: ['modern living room interior', 'modern kitchen interior', 'bedroom interior design'],
-  bathroom: ['modern bathroom interior', 'bathroom wall tiles'],
-  roof: ['metal roofing house', 'roof truss construction', 'roofing installation'],
-  steel: ['steel gate design', 'welding steel fabrication', 'steel truss structure'],
-  electrical: ['electrical panel board', 'electrical wiring installation', 'electrician working'],
-  plumbing: ['plumbing pipes installation', 'water pipes plumbing'],
-  paint: ['painted house facade colorful', 'painting wall roller', 'house exterior painting'],
-  landscape: ['landscaped garden', 'garden landscape design tropical', 'garden pathway stones'],
-  solar: ['rooftop solar panels house', 'solar panel installation roof'],
-  glass: ['glass facade building', 'aluminum window frames', 'glass curtain wall'],
-  aircon: ['split air conditioner indoor unit', 'air conditioner outdoor units wall'],
-  masonry: ['brick wall masonry', 'stone wall masonry', 'plastering wall'],
-  carpentry: ['wooden kitchen cabinets', 'woodworking carpentry workshop', 'wooden staircase'],
-  tiles: ['ceramic floor tiles', 'tile installation floor', 'mosaic tiles'],
-  cover: ['Makati skyline', 'Cebu City skyline', 'Davao City skyline', 'construction crane skyline', 'Bonifacio Global City'],
-  logo: ['hard hat helmet', 'claw hammer', 'toolbox tools', 'tape measure', 'spirit level tool', 'masonry trowel', 'paint brushes', 'adjustable wrench', 'cordless drill', 'excavator', 'architectural blueprint', 'pipe wrench', 'welding helmet', 'hand saw', 'paint roller', 'pliers tool'],
+  house: [
+    'modern house Philippines', 'bungalow house Philippines', 'two storey house residential', 'modern residential house exterior', 'house facade Philippines', 'residential house Cebu',
+    'house Quezon City', 'subdivision houses Philippines', 'townhouse Philippines', 'new house exterior', 'detached house modern architecture', 'house Davao', 'house Laguna Philippines', 'duplex house',
+  ],
+  construction: [
+    'house under construction Philippines', 'concrete hollow blocks construction', 'reinforced concrete construction site', 'building construction scaffolding', 'construction site Philippines',
+    'construction workers concrete pouring', 'rebar reinforcement construction', 'formwork concrete construction', 'building under construction Manila', 'house construction site', 'excavator construction site',
+    'concrete mixer truck', 'construction site foundation', 'building frame construction',
+  ],
+  interior: ['modern living room interior', 'modern kitchen interior', 'bedroom interior design', 'dining room interior', 'condominium interior', 'home office interior'],
+  bathroom: ['modern bathroom interior', 'bathroom wall tiles', 'bathroom sink faucet', 'shower room interior', 'bathroom renovation'],
+  roof: ['metal roofing house', 'roof truss construction', 'roofing installation', 'corrugated metal roof', 'roof construction workers', 'house roof gutter'],
+  steel: ['steel gate design', 'welding steel fabrication', 'steel truss structure', 'wrought iron gate', 'steel staircase', 'steel frame building construction'],
+  electrical: ['electrical panel board', 'electrical wiring installation', 'electrician working', 'circuit breaker panel', 'electrical conduit installation', 'electric meter house'],
+  plumbing: ['plumbing pipes installation', 'water pipes plumbing', 'plumber working', 'PVC pipes construction', 'water tank house', 'water pump installation'],
+  paint: ['painted house facade colorful', 'painting wall roller', 'house exterior painting', 'house painter working', 'paint cans brushes', 'freshly painted wall interior'],
+  landscape: ['landscaped garden', 'garden landscape design tropical', 'garden pathway stones', 'tropical garden Philippines', 'backyard garden lawn', 'garden pond landscape'],
+  solar: ['rooftop solar panels house', 'solar panel installation roof', 'solar panels Philippines', 'photovoltaic installation workers', 'solar inverter installation'],
+  glass: ['glass facade building', 'aluminum window frames', 'glass curtain wall', 'sliding glass door', 'glass railing balcony', 'shop front glass'],
+  aircon: ['split air conditioner indoor unit', 'air conditioner outdoor units wall', 'air conditioning installation', 'air conditioner condenser unit', 'HVAC ducting ceiling'],
+  masonry: ['brick wall masonry', 'stone wall masonry', 'plastering wall', 'concrete block wall', 'mason laying blocks', 'stone cladding wall'],
+  carpentry: ['wooden kitchen cabinets', 'woodworking carpentry workshop', 'wooden staircase', 'carpenter working wood', 'wooden door house', 'built-in wardrobe'],
+  tiles: ['ceramic floor tiles', 'tile installation floor', 'mosaic tiles', 'porcelain tiles floor', 'tiler laying tiles', 'tiled terrace floor'],
+  cover: [
+    'Makati skyline', 'Cebu City skyline', 'Davao City skyline', 'construction crane skyline', 'Bonifacio Global City', 'Ortigas skyline', 'Iloilo City skyline', 'Manila skyline', 'Quezon City skyline',
+    'Baguio City view', 'Cagayan de Oro city', 'Bacolod city', 'Tagaytay view', 'Philippines city aerial',
+  ],
+  logo: [
+    'hard hat helmet', 'claw hammer', 'toolbox tools', 'tape measure', 'spirit level tool', 'masonry trowel', 'paint brushes', 'adjustable wrench', 'cordless drill', 'excavator', 'architectural blueprint',
+    'pipe wrench', 'welding helmet', 'hand saw', 'paint roller', 'pliers tool', 'screwdriver set', 'angle grinder', 'circular saw', 'safety vest construction', 'work gloves', 'wheelbarrow', 'ladder tool', 'chisel tool',
+  ],
 };
-const PER_QUERY = { logo: 1, cover: 2 };
+/** How many photos each set should hold. Houses and construction sites are used by the most members and posts. */
+const TARGET = { house: 85, construction: 85, cover: 36, logo: 64 };
+const DEFAULT_TARGET = 30;
+const PER_QUERY = { logo: 4, cover: 4 };
+const DEFAULT_PER_QUERY = 9;
 const BAD_TITLE = /map|logo|diagram|flag|coat of arms|seal|chart|plan of|svg|icon|poster|stamp|painting by|portrait/i;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,18 +118,22 @@ async function download(url, file) {
   return false;
 }
 
-/** Downloads each image set once; later runs reuse the files. */
+/** Downloads each image set once; later runs reuse the files. A set that is too small is downloaded again in full. */
 async function ensureImages() {
   mkdirSync(IMAGE_DIR, { recursive: true });
+  const seenEverywhere = new Set(); // one Commons file is never used by two sets
   for (const [set, queries] of Object.entries(IMAGE_SETS)) {
     const dir = new URL(`${set}/`, IMAGE_DIR);
-    if (existsSync(dir) && readdirSync(dir).length) continue;
+    const target = TARGET[set] ?? DEFAULT_TARGET;
+    const have = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).length : 0;
+    if (have >= target * 0.8) continue;
+    if (have) rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const width = set === 'logo' ? 400 : set === 'cover' ? 1280 : 960;
-    const seen = new Set();
     let n = 0;
     for (const query of queries) {
-      const api = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:bitmap ${query}`)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=${width}&format=json`;
+      if (n >= target) break;
+      const api = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:bitmap ${query}`)}&gsrnamespace=6&gsrlimit=40&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=${width}&format=json`;
       let pages = [];
       try {
         pages = Object.values((await fetchJson(api)).query?.pages ?? {}).sort((a, b) => a.index - b.index);
@@ -116,15 +143,15 @@ async function ensureImages() {
       let taken = 0;
       for (const page of pages) {
         const info = page.imageinfo?.[0];
-        if (!info || info.mime !== 'image/jpeg' || BAD_TITLE.test(page.title) || seen.has(page.title)) continue;
+        if (!info || info.mime !== 'image/jpeg' || BAD_TITLE.test(page.title) || seenEverywhere.has(page.title)) continue;
         if (info.width < (set === 'logo' ? 300 : 900) || (set !== 'logo' && info.width < info.height)) continue; // landscape photos for projects/covers
-        seen.add(page.title);
+        seenEverywhere.add(page.title);
         if (await download(info.thumburl, new URL(`${n}.jpg`, dir))) {
           n++;
           taken++;
         }
-        await new Promise((r) => setTimeout(r, 600));
-        if (taken >= (PER_QUERY[set] ?? 3)) break;
+        await new Promise((r) => setTimeout(r, 400));
+        if (taken >= (PER_QUERY[set] ?? DEFAULT_PER_QUERY) || n >= target) break;
       }
     }
     console.log(`  ${set}: ${n} images`);
@@ -132,22 +159,38 @@ async function ensureImages() {
 }
 
 const imageCache = new Map();
+/** Unused photos of a set, in a shuffled order. */
 function imageFiles(set) {
   if (!imageCache.has(set)) {
     const dir = new URL(`${set}/`, IMAGE_DIR);
-    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort() : [];
-    imageCache.set(set, files.map((f) => readFileSync(new URL(f, dir))));
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort((a, b) => parseInt(a) - parseInt(b)) : [];
+    const all = files.map((f) => readFileSync(new URL(f, dir)));
+    imageCache.set(set, { all, unused: shuffle(all) });
   }
   return imageCache.get(set);
 }
+const repeats = { work: 0, other: 0 };
 const cursor = new Map();
-/** Next image of a set (round-robin, so neighbours rarely share a photo). Falls back to construction photos. */
+const WORK_FALLBACK = ['construction', 'house', 'interior', 'masonry', 'carpentry', 'tiles', 'paint', 'roof', 'steel', 'bathroom', 'landscape', 'glass', 'electrical', 'plumbing', 'aircon', 'solar'];
+/**
+ * A photo of the set that has not been used yet. When the set runs out, project/post photos take an unused photo
+ * from another work set; only when every set is used up does a photo repeat (counted in `repeats`).
+ */
 function nextImage(set) {
-  const files = imageFiles(set).length ? imageFiles(set) : imageFiles('construction');
-  if (!files.length) return null;
-  const i = cursor.get(set) ?? between(0, files.length - 1);
+  const own = imageFiles(set);
+  if (own.unused.length) return own.unused.pop();
+  const work = set !== 'logo' && set !== 'cover';
+  if (work)
+    for (const other of WORK_FALLBACK) {
+      const pool = imageFiles(other);
+      if (pool.unused.length) return pool.unused.pop();
+    }
+  const all = own.all.length ? own.all : imageFiles('construction').all;
+  if (!all.length) return null;
+  repeats[work ? 'work' : 'other']++;
+  const i = cursor.get(set) ?? 0;
   cursor.set(set, i + 1);
-  return files[i % files.length];
+  return all[i % all.length];
 }
 
 /* ------------------------------------------------------------------ */
@@ -198,19 +241,79 @@ const PROJECTS = {
     ['Café interior', 'Warm wood-and-concrete café interior for 40 seats, finished in six weeks.'],
     ['Living and dining makeover', 'New ceiling, lighting, flooring and built-ins for a family living area.'],
   ],
-  bathroom: [['Master bathroom renovation', 'Walk-in shower, large-format tiles and new fixtures.'], ['Two-bathroom upgrade', 'Waterproofing, retiling and new plumbing fixtures for two bathrooms.']],
-  roof: [['Roof replacement', 'Replaced old GI sheets with pre-painted long-span metal roofing and new gutters.'], ['Steel roof framing', 'Light-gauge steel trusses and insulated roofing for a two-storey home.']],
-  steel: [['Steel gate and fence', 'Sliding steel gate with matching perimeter fence, powder-coated.'], ['Steel staircase', 'Spiral steel staircase with wooden treads for a roof deck.'], ['Steel trusses for warehouse', 'Fabrication and installation of 18 m span steel trusses.']],
-  electrical: [['House rewiring', 'Complete rewiring of a 30-year-old house, new panel board and dedicated aircon lines.'], ['Commercial electrical fit-out', 'Lighting, outlets and 3-phase panel for a retail space.']],
-  plumbing: [['Water line replacement', 'Replaced corroded GI pipes with PPR lines and installed a pressure pump.'], ['Septic and drainage works', 'New 3-chamber septic tank and drainage for a new house.']],
-  paint: [['Exterior repaint', 'Pressure washing, crack repair, waterproofing and two coats of elastomeric paint.'], ['Interior painting (whole house)', 'Skim coat and paint for a 2-storey, 4-bedroom home.']],
-  landscape: [['Tropical front garden', 'Planting, pathway stones and garden lighting for a residential front yard.'], ['Resort garden', 'Landscaping around a pool and cabanas for a small resort.']],
-  solar: [['6 kW rooftop solar', 'Grid-tied rooftop system with net metering application.'], ['Off-grid solar for farm', 'Solar with battery storage for a farmhouse and water pump.']],
-  glass: [['Glass storefront', 'Tempered glass storefront and automatic door for a pharmacy.'], ['Aluminum windows (whole house)', 'Powder-coated aluminum sliding windows and doors for a new home.']],
-  aircon: [['Split-type installation (6 units)', 'Supply and installation of inverter split-type aircons for a family home.'], ['Office aircon upgrade', 'Replaced window units with ceiling-mounted units for a 120 sqm office.']],
-  masonry: [['Perimeter wall', 'CHB perimeter wall with plaster finish and pillars, 85 linear metres.'], ['Stone feature wall', 'Natural stone cladding for a living-room feature wall and gate posts.']],
-  carpentry: [['Kitchen cabinets', 'Custom kitchen cabinets with quartz countertop and soft-close hardware.'], ['Wooden staircase and railings', 'Narra staircase treads and railings for a two-storey home.']],
-  tiles: [['Floor tiling (whole house)', '60x60 porcelain floor tiles for a 120 sqm home, fully leveled.'], ['Pool and deck tiles', 'Pool mosaic tiles and anti-slip deck tiles.']],
+  bathroom: [
+    ['Master bathroom renovation', 'Walk-in shower, large-format tiles and new fixtures.'],
+    ['Two-bathroom upgrade', 'Waterproofing, retiling and new plumbing fixtures for two bathrooms.'],
+    ['Powder room fit-out', 'Compact powder room under the stairs with wall-hung fixtures.'],
+    ['Condo bathroom refresh', 'New vanity, glass shower enclosure and anti-slip floor tiles.'],
+  ],
+  roof: [
+    ['Roof replacement', 'Replaced old GI sheets with pre-painted long-span metal roofing and new gutters.'],
+    ['Steel roof framing', 'Light-gauge steel trusses and insulated roofing for a two-storey home.'],
+    ['Roof leak repair and gutters', 'Sealed leaks, replaced flashing and installed new box gutters and downspouts.'],
+    ['Carport roofing', 'Steel-framed carport with polycarbonate and metal roofing for two cars.'],
+  ],
+  steel: [['Steel gate and fence', 'Sliding steel gate with matching perimeter fence, powder-coated.'], ['Steel staircase', 'Spiral steel staircase with wooden treads for a roof deck.'], ['Steel trusses for warehouse', 'Fabrication and installation of 18 m span steel trusses.'], ['Window grills and railings', 'Custom window grills and balcony railings for a two-storey home.']],
+  electrical: [
+    ['House rewiring', 'Complete rewiring of a 30-year-old house, new panel board and dedicated aircon lines.'],
+    ['Commercial electrical fit-out', 'Lighting, outlets and 3-phase panel for a retail space.'],
+    ['Panel board upgrade', 'Replaced an old fuse box with a new breaker panel and grounding.'],
+    ['Lighting and CCTV installation', 'LED lighting layout and an 8-camera CCTV system for a family home.'],
+  ],
+  plumbing: [
+    ['Water line replacement', 'Replaced corroded GI pipes with PPR lines and installed a pressure pump.'],
+    ['Septic and drainage works', 'New 3-chamber septic tank and drainage for a new house.'],
+    ['Water tank and pump installation', 'Overhead stainless tank with booster pump for a 3-storey apartment.'],
+    ['Kitchen and bath plumbing rough-in', 'Supply and waste lines for a kitchen and three bathrooms.'],
+  ],
+  paint: [
+    ['Exterior repaint', 'Pressure washing, crack repair, waterproofing and two coats of elastomeric paint.'],
+    ['Interior painting (whole house)', 'Skim coat and paint for a 2-storey, 4-bedroom home.'],
+    ['Roof deck waterproofing', 'Membrane waterproofing and protective coating for a 60 sqm roof deck.'],
+    ['Office repaint', 'Weekend repaint of a 200 sqm office with low-odour paint.'],
+  ],
+  landscape: [
+    ['Tropical front garden', 'Planting, pathway stones and garden lighting for a residential front yard.'],
+    ['Resort garden', 'Landscaping around a pool and cabanas for a small resort.'],
+    ['Backyard lawn and patio', 'Carabao grass lawn, paved patio and a small herb garden.'],
+    ['Pocket garden for a townhouse', 'Vertical planters and pebble wash flooring for a 12 sqm garden.'],
+  ],
+  solar: [
+    ['6 kW rooftop solar', 'Grid-tied rooftop system with net metering application.'],
+    ['Off-grid solar for farm', 'Solar with battery storage for a farmhouse and water pump.'],
+    ['10 kW solar for a small business', 'Rooftop system for a bakery, cutting the daytime electric bill by more than half.'],
+    ['Hybrid solar with battery backup', '5 kW hybrid system that keeps lights and the refrigerator on during brownouts.'],
+  ],
+  glass: [
+    ['Glass storefront', 'Tempered glass storefront and automatic door for a pharmacy.'],
+    ['Aluminum windows (whole house)', 'Powder-coated aluminum sliding windows and doors for a new home.'],
+    ['Shower enclosures', 'Frameless tempered glass shower enclosures for three bathrooms.'],
+    ['Glass railings', 'Tempered glass balcony and stair railings with stainless fittings.'],
+  ],
+  aircon: [
+    ['Split-type installation (6 units)', 'Supply and installation of inverter split-type aircons for a family home.'],
+    ['Office aircon upgrade', 'Replaced window units with ceiling-mounted units for a 120 sqm office.'],
+    ['Restaurant ventilation and aircon', 'Kitchen exhaust, fresh-air supply and floor-mounted aircons for a 60-seat restaurant.'],
+    ['Aircon cleaning and repair contract', 'Quarterly cleaning and repair for 24 units in a dormitory.'],
+  ],
+  masonry: [
+    ['Perimeter wall', 'CHB perimeter wall with plaster finish and pillars, 85 linear metres.'],
+    ['Stone feature wall', 'Natural stone cladding for a living-room feature wall and gate posts.'],
+    ['Ground-floor CHB walls', 'Block laying and plastering for the ground floor of a new house.'],
+    ['Concrete driveway', 'Reinforced concrete driveway with broom finish and drainage canal.'],
+  ],
+  carpentry: [
+    ['Kitchen cabinets', 'Custom kitchen cabinets with quartz countertop and soft-close hardware.'],
+    ['Wooden staircase and railings', 'Narra staircase treads and railings for a two-storey home.'],
+    ['Built-in closets', 'Floor-to-ceiling closets for three bedrooms with laminate finish.'],
+    ['Ceiling and partition works', 'Gypsum ceiling and drywall partitions for a 90 sqm office.'],
+  ],
+  tiles: [
+    ['Floor tiling (whole house)', '60x60 porcelain floor tiles for a 120 sqm home, fully leveled.'],
+    ['Pool and deck tiles', 'Pool mosaic tiles and anti-slip deck tiles.'],
+    ['Kitchen backsplash and countertop', 'Subway tile backsplash and granite countertop installation.'],
+    ['Garage and terrace tiles', 'Outdoor anti-slip tiles for a garage and front terrace.'],
+  ],
 };
 
 const UPDATES = [
@@ -255,34 +358,77 @@ const POSTS = {
     'Tiling the master bathroom today — 60x120 large-format tiles, fully leveled.',
     'Rainy week but we kept moving: interior plastering on the ground floor is about 80% done.',
     'Turnover inspection with the owners tomorrow. Final cleaning today!',
+    'Footing excavation finished in {city}. Rebar cages go in tomorrow morning.',
+    'Ground-floor columns stripped today. Straight and clean — good job sa mga karpintero.',
+    'Electrical rough-in complete. Waiting for inspection before we close the ceiling.',
+    'Materials delivered: 600 bags of cement and 12 tons of rebar. Busy week ahead in {city}.',
+    'Waterproofing the roof deck today. Flood test for 48 hours starts tonight.',
+    'Windows installed on the second floor. The house finally looks like a home.',
+    'Septic tank and drainage lines done. Backfilling tomorrow.',
+    'Ceiling framing in progress. Lights and aircon lines already in place.',
+    'First coat of primer on the exterior walls. Colour goes on next week, weather permitting.',
+    'Site visit with the owners this morning in {city}. Everything on schedule.',
   ],
   showcase: [
     'Finished! Two-storey home in {city}, turned over to a very happy family last week. 🏡',
     'Before-and-after of a project we completed this month. Swipe through the photos!',
     'Completed and turned over. Thank you to the owners for trusting our team.',
     'Another one done in {province}. Clean lines, durable materials, on budget.',
+    'Proud of this one. Four months from groundbreaking to turnover in {city}.',
+    'Small lot, big result. Sharing photos of our latest project in {province}.',
+    'Tapos na! Thank you to the whole crew for the hard work on this project.',
+    'Final photos from a renovation in {city}. The owners moved back in last weekend.',
+    'From bare lot to finished home. One of our favourite projects this year.',
+    'Just completed in {city}. Simple design, solid workmanship.',
+    'Turnover day! Sharing a few photos with the owners’ permission.',
+    'A project we finished recently in {province}. Message us if you are planning something similar.',
   ],
   looking_for_work: [
     'Mason with 8 years experience, available starting next week in {province}. CHB laying, plastering, tiles. Message me po.',
     'Certified welder (SMAW NC II) looking for project-based work in {province}. Can travel nearby.',
     'Carpenter available for cabinetry and finishing work. May sariling tools. 10+ years experience.',
     'Licensed electrician, available for house wiring and panel installation around {city}.',
+    'Tile setter available this month in {city}. Floor, wall and large-format tiles.',
+    'Painter with own equipment, available for interior and exterior jobs in {province}.',
+    'Plumber available for repairs and new installations around {city}. Same-day visits for leaks.',
+    'Foreman with 12 years in residential projects, open for a new project in {province}.',
+    'Aircon technician available for installation and cleaning in {city}. Inverter and window type.',
+    'Roofer available for roof repair, gutters and new roofing in {province}.',
+    'Backhoe operator with TESDA NC II, available for excavation and hauling work near {city}.',
+    'Available po for finishing carpentry and ceiling works in {city}, starting any day.',
   ],
   hiring: [
     'HIRING: 3 masons and 2 helpers for a residential project in {city}. 3-month project, daily rate + meals. Send a message!',
     'We are looking for a licensed electrician for a 4-storey building in {city}. PRC license required.',
     'Need 2 tile setters for a condo fit-out starting Monday in {city}. Experience with large tiles preferred.',
+    'HIRING: 4 carpenters for formworks in {city}. Six-month project with stay-in option.',
+    'Looking for a site foreman for a townhouse project in {province}. At least 5 years experience.',
+    'Need welders for steel truss fabrication in {city}. Two-month contract, start ASAP.',
+    'Hiring painters for a 40-unit housing project in {province}. Team applications welcome.',
+    'Looking for a plumber and 2 helpers for a 3-storey apartment in {city}.',
+    'HIRING: steelmen and masons for a warehouse project in {province}. Free lodging on site.',
+    'We need a safety officer (COSH) for a mid-rise project in {city}.',
   ],
   looking_for_contractor: [
     'Looking for a contractor to build a 2-bedroom bungalow (about 80 sqm) in {city}. Lot is ready, budget around ₱2.5M. Please share your portfolio!',
     'Need a reliable plumber in {city} — leaking pipes under the kitchen sink and low water pressure upstairs.',
     'Planning a second-floor addition next year. Looking for an architect for plans and the building permit.',
     'Looking for someone to repaint our 2-storey house exterior in {city} before the holidays. Recommendations welcome!',
+    'Any recommended roofer in {city}? Our roof leaks every time it rains hard.',
+    'We want to renovate our kitchen and one bathroom in {city}. Looking for quotations.',
+    'Looking for a contractor for a perimeter fence, about 60 linear metres, in {province}.',
+    'Need an electrician in {city} to check our panel board. Breakers keep tripping.',
+    'Planning to install solar at home in {province}. Who can do a site assessment?',
+    'Looking for an interior designer for a 36 sqm condo in {city}. Small budget, simple design.',
+    'Need a steel gate and window grills made for a new house in {city}.',
+    'Who can build a small 4-door apartment in {province}? Lot is 150 sqm.',
   ],
 };
 const COMMENTS = [
   'Ganda! 👏', 'How long did this take?', 'Interested po. Sent you a request.', 'Nice work, very clean finishing.', 'Available po ako, message sent.',
   'What brand of tiles did you use?', 'Congrats sa team!', 'Pwede po makahingi ng quotation?', 'Galing! Keep it up.', 'Saan po location nito?', 'Following this project 👀', 'Solid! 🔥',
+  'Magkano po inabot lahat?', 'Linis ng gawa. 👍', 'Do you accept projects outside the city?', 'Ilang buwan po ang project na ito?', 'Sent you a message po.', 'Great progress!',
+  'Ang ganda ng finish.', 'Nice! What paint did you use?', 'Ingat sa site, team!', 'Pa-share po ng floor plan idea.', 'Maganda ang pagkakagawa.', 'Good luck sa project!',
 ];
 const INQUIRIES = [
   'Good day! We are planning to build a 2-storey house on a 150 sqm lot. Can you send us a quotation and your available schedule?',
@@ -297,33 +443,93 @@ const CLIENT_REPLIES = ['Saturday works. Thank you!', 'Sent the photos to your M
 /* ------------------------------------------------------------------ */
 /* New demo members                                                    */
 /* ------------------------------------------------------------------ */
-const NEW_PROS = [
-  { name: 'Dakila Design & Build', profession: 'general-contractor', province: 'Davao Del Sur', city: 'City of Davao', premium: true, services: ['House construction', 'Design & build', 'Renovation'], specs: ['Residential', 'Design & Build'] },
-  { name: 'Mindanao Structural Engineers', profession: 'civil-engineer', province: 'Davao Del Sur', city: 'City of Davao', services: ['Structural design', 'Estimates (BOQ)', 'Permit plans'], specs: ['Structural Design'] },
-  { name: 'Sinag Electrical Works', profession: 'electrician', province: 'Davao Del Sur', city: 'City of Digos', services: ['House wiring', 'Panel boards', 'Solar'], specs: ['House Wiring'] },
-  { name: 'Tubig Plumbing Davao', profession: 'plumber', province: 'Davao Del Sur', city: 'City of Davao', services: ['Leak repair', 'Water lines', 'Septic tanks'], specs: ['Leak Repair'] },
-  { name: 'Haligi Architects', profession: 'architect', province: 'Cebu', city: 'City of Cebu', premium: true, services: ['Architectural plans', '3D perspectives', 'Interior design'], specs: ['Residential Design', '3D Rendering'] },
-  { name: 'Cebu Glass & Aluminum', profession: 'glass-aluminum', province: 'Cebu', city: 'City of Mandaue', services: ['Windows and doors', 'Storefronts', 'Shower enclosures'], specs: ['Aluminum Windows'] },
+// 40 professionals + 10 hiring companies + 20 workers + 30 homeowners = 100 members, generated from the pools below.
+const MEMBER_COUNTS = { pros: 40, premiumPros: 12, hirers: 10, workers: 20, homeowners: 30 };
+
+/** Province / city pairs, checked against src/data/ph-locations.json before anything is written. */
+const LOCATIONS = [
+  ['Metro Manila', 'Quezon City'], ['Metro Manila', 'City of Pasig'], ['Metro Manila', 'City of Makati'], ['Metro Manila', 'City of Taguig'], ['Metro Manila', 'City of Manila'], ['Metro Manila', 'City of Parañaque'],
+  ['Cebu', 'City of Cebu'], ['Cebu', 'City of Mandaue'], ['Cebu', 'City of Lapu-Lapu'], ['Cebu', 'City of Talisay'],
+  ['Davao Del Sur', 'City of Davao'], ['Davao Del Sur', 'City of Davao'], ['Davao Del Sur', 'City of Digos'],
+  ['Pampanga', 'City of San Fernando'], ['Pampanga', 'City of Angeles'], ['Laguna', 'City of Santa Rosa'], ['Laguna', 'City of Calamba'], ['Laguna', 'City of San Pedro'],
+  ['Cavite', 'City of Dasmariñas'], ['Cavite', 'City of Bacoor'], ['Cavite', 'City of Imus'], ['Batangas', 'Batangas City'], ['Batangas', 'City of Lipa'],
+  ['Iloilo', 'City of Iloilo'], ['Bulacan', 'City of Malolos'], ['Bulacan', 'City of Meycauayan'], ['Rizal', 'City of Antipolo'], ['Negros Occidental', 'City of Bacolod'],
+  ['Misamis Oriental', 'City of Cagayan De Oro'], ['Benguet', 'City of Baguio'], ['Zamboanga Del Sur', 'City of Zamboanga'], ['South Cotabato', 'City of General Santos'],
+  ['Pangasinan', 'City of Dagupan'], ['Albay', 'City of Legazpi'], ['Leyte', 'City of Tacloban'], ['Bohol', 'City of Tagbilaran'], ['Palawan', 'City of Puerto Princesa'],
 ];
-const WORKERS = [
-  { name: 'Ramon Villanueva', profession: 'mason', province: 'Davao Del Sur', city: 'City of Davao', bio: 'Mason with 8 years experience in residential projects. CHB laying, plastering and tiles.' },
-  { name: 'Joel Bautista', profession: 'welder', province: 'Pampanga', city: 'City of San Fernando', bio: 'SMAW NC II certified welder. Gates, grills, trusses and staircases.' },
-  { name: 'Arnel Garcia', profession: 'carpenter', province: 'Cebu', city: 'City of Lapu-Lapu', bio: 'Finishing carpenter, 10+ years. Cabinets, ceilings, doors and built-ins. Own tools.' },
-  { name: 'Rodel Mendoza', profession: 'electrician', province: 'Laguna', city: 'City of Santa Rosa', bio: 'Licensed electrician available for house wiring and panel installation.' },
+
+/** Per profession: business-name endings, services, and specializations (the latter must exist in src/lib/professions.ts). */
+const TRADE_INFO = {
+  'general-contractor': { names: ['Builders', 'Construction', 'Design & Build', 'Construction Services'], services: ['House construction', 'Design & build', 'Renovation'], specs: ['Residential', 'Design & Build', 'Renovation'] },
+  architect: { names: ['Architects', 'Design Studio', 'Architecture'], services: ['Architectural plans', '3D perspectives', 'Permit plans'], specs: ['Residential Design', '3D Rendering', 'Permit Plans'] },
+  'civil-engineer': { names: ['Engineering', 'Structural Engineers', 'Engineering Services'], services: ['Structural design', 'Estimates (BOQ)', 'Site supervision'], specs: ['Structural Design', 'Estimates (BOQ)', 'Site Supervision'] },
+  'electrical-engineer': { names: ['Solar & Electrical', 'Power Solutions', 'Electrical Engineering'], services: ['Solar installation', 'Electrical plans', 'Net metering'], specs: ['Solar PV', 'Electrical Plans'] },
+  'mechanical-engineer': { names: ['Mechanical Works', 'HVAC Engineering'], services: ['HVAC design', 'Fire protection', 'Mechanical plans'], specs: ['HVAC', 'Fire Protection'] },
+  'sanitary-engineer': { names: ['Plumbing & Sanitary', 'Sanitary Engineering'], services: ['Plumbing plans', 'Septic and drainage', 'Water supply'], specs: ['Plumbing Plans', 'Septic & Drainage'] },
+  'interior-designer': { names: ['Interiors', 'Interior Design', 'Design Studio'], services: ['Interior design', 'Modular cabinets', 'Fit-out'], specs: ['Residential Interiors', 'Modular Cabinets'] },
+  foreman: { names: ['Construction Team', 'Builders Team'], services: ['Labor contracting', 'Site management', 'House construction'], specs: ['Residential', 'Site Management'] },
+  mason: { names: ['Masonry Works', 'Concrete Works'], services: ['CHB laying', 'Plastering', 'Concrete works'], specs: ['CHB Laying', 'Plastering', 'Concrete Works'] },
+  carpenter: { names: ['Woodworks', 'Carpentry', 'Cabinet Makers'], services: ['Kitchen cabinets', 'Built-in closets', 'Ceiling works'], specs: ['Cabinetry', 'Finishing Carpentry'] },
+  electrician: { names: ['Electrical Works', 'Electrical Services'], services: ['House wiring', 'Panel boards', 'Lighting'], specs: ['House Wiring', 'Panel Boards', 'Lighting'] },
+  plumber: { names: ['Plumbing', 'Plumbing Services'], services: ['Leak repair', 'Water lines', 'Septic tanks'], specs: ['Leak Repair', 'Water Lines', 'Drainage'] },
+  painter: { names: ['Painting Services', 'Paint & Waterproofing'], services: ['Interior painting', 'Exterior painting', 'Waterproofing'], specs: ['Interior', 'Exterior', 'Waterproofing'] },
+  welder: { names: ['Steel Works', 'Metal Fabrication', 'Ironworks'], services: ['Gates and grills', 'Steel trusses', 'Railings'], specs: ['Gates & Grills', 'Steel Trusses', 'Railings'] },
+  'tile-setter': { names: ['Tile Works', 'Tile & Stone'], services: ['Floor tiles', 'Wall tiles', 'Countertops'], specs: ['Floor Tiles', 'Wall Tiles'] },
+  roofer: { names: ['Roofing', 'Roofing Services'], services: ['Metal roofing', 'Gutters', 'Roof repair'], specs: ['Metal Roofing', 'Gutters', 'Roof Repair'] },
+  'glass-aluminum': { names: ['Glass & Aluminum', 'Glassworks'], services: ['Windows and doors', 'Storefronts', 'Shower enclosures'], specs: ['Windows', 'Sliding Doors', 'Shower Enclosures'] },
+  'hvac-technician': { names: ['Aircon Services', 'Cooling Solutions'], services: ['Aircon installation', 'Cleaning', 'Repair'], specs: ['Installation', 'Cleaning', 'Repair'] },
+  landscaper: { names: ['Landscaping', 'Gardens'], services: ['Garden design', 'Hardscape', 'Maintenance'], specs: ['Garden Design', 'Hardscape'] },
+  'heavy-equipment': { names: ['Equipment Rental', 'Earthworks'], services: ['Excavation', 'Hauling', 'Equipment rental'], specs: ['Excavation', 'Hauling', 'Equipment Rental'] },
+  supplier: { names: ['Construction Supply', 'Builders Depot', 'Hardware & Supply'], services: ['Cement and aggregates', 'Steel bars', 'Delivery'], specs: ['Aggregates', 'Steel', 'Hardware'] },
+};
+// General contractors, architects and engineers appear more often than the single trades.
+const PRO_TRADES = [...Object.keys(TRADE_INFO), 'general-contractor', 'general-contractor', 'general-contractor', 'architect', 'civil-engineer', 'interior-designer', 'electrician', 'plumber', 'painter', 'welder', 'carpenter', 'roofer', 'tile-setter', 'mason', 'glass-aluminum', 'hvac-technician', 'landscaper', 'electrical-engineer', 'foreman'];
+const WORKER_TRADES = {
+  mason: 'Mason with {n} years experience in residential projects. CHB laying, plastering and tiles.',
+  welder: 'SMAW NC II certified welder, {n} years. Gates, grills, trusses and staircases.',
+  carpenter: 'Finishing carpenter, {n} years. Cabinets, ceilings, doors and built-ins. Own tools.',
+  electrician: 'Electrician with {n} years experience, available for house wiring and panel installation.',
+  plumber: 'Plumber, {n} years. Water lines, fixtures, leak repair and drainage.',
+  painter: 'Painter with {n} years experience. Interior, exterior and waterproofing. Own equipment.',
+  'tile-setter': 'Tile setter, {n} years. Floor and wall tiles, including large-format.',
+  roofer: 'Roofer with {n} years experience. Metal roofing, gutters and roof repair.',
+  'hvac-technician': 'Aircon technician, {n} years. Installation, cleaning and repair of split and window units.',
+  foreman: 'Foreman with {n} years in residential and small commercial projects.',
+  'heavy-equipment': 'Backhoe and loader operator, {n} years, TESDA NC II.',
+};
+const BRAND_WORDS = [
+  'Dakila', 'Haligi', 'Sinag', 'Bayanihan', 'Matatag', 'Kalasag', 'Bantayog', 'Lakan', 'Amihan', 'Habagat', 'Silangan', 'Tala', 'Bituin', 'Luntian', 'Pagasa', 'Agila', 'Malaya', 'Likha', 'Yaman', 'Dangal',
+  'Giting', 'Kislap', 'Liwanag', 'Punla', 'Sandigan', 'Pundasyon', 'Tanglaw', 'Hiraya', 'Kawayan', 'Narra', 'Molave', 'Tahanan', 'Balay', 'Bukang-Liwayway', 'Kanlungan', 'Bahaghari', 'Marilag', 'Masigasig', 'Tindig', 'Sulong',
+  'Hinirang', 'Dalisay', 'Buklod', 'Pamana', 'Layag', 'Tuktok', 'Batong-Buhay', 'Silungan', 'Mabini Street', 'Katipunan', 'Perlas', 'Sampaguita', 'Kapitbahay', 'Ginto', 'Alon', 'Bundok',
 ];
-const HIRERS = [
-  { name: 'Golden Tower Construction Corp.', profession: 'general-contractor', province: 'Metro Manila', city: 'City of Pasig', bio: 'Mid-rise and commercial builder. We regularly hire skilled workers for projects around Metro Manila.' },
-  { name: 'Buhay Homes Inc.', profession: 'general-contractor', province: 'Davao Del Sur', city: 'City of Davao', bio: 'Housing developer in Davao City hiring masons, carpenters and electricians for our subdivisions.' },
+const HIRER_ENDINGS = ['Construction Corp.', 'Builders Inc.', 'Development Corp.', 'Homes Inc.', 'Realty & Construction', 'Property Builders'];
+const HIRER_BIOS = [
+  'Mid-rise and commercial builder. We regularly hire skilled workers for projects around {province}.',
+  'Housing developer in {city} hiring masons, carpenters and electricians for our subdivisions.',
+  'General contractor for warehouses and commercial buildings. Always looking for good foremen and steelmen.',
+  'We build townhouses and low-rise apartments in {province} and hire project-based crews all year.',
 ];
-const HOMEOWNERS = [
-  { name: 'Lia Cruz', province: 'Davao Del Sur', city: 'City of Davao', bio: 'Planning our first house in Davao City.' },
-  { name: 'Carlo Reyes', province: 'Cebu', city: 'City of Talisay', bio: 'Renovating our family home in Talisay.' },
-  { name: 'Grace Tan', province: 'Metro Manila', city: 'City of Makati', bio: 'Condo owner looking for good interior and repair people.' },
-  { name: 'Mark Aquino', province: 'Iloilo', city: 'City of Iloilo', bio: 'Building a small rental property.' },
-  { name: 'Ana Lopez', province: 'Laguna', city: 'City of Santa Rosa', bio: 'Second-floor addition planned for next year.' },
-  { name: 'Paolo Ramos', province: 'Davao Del Sur', city: 'City of Davao', bio: 'Looking for a reliable team for our farmhouse.' },
-  { name: 'Joy Santiago', province: 'Cavite', city: 'City of Dasmariñas', bio: 'New homeowner, lots of small projects ahead!' },
-  { name: 'Ben Castillo', province: 'Batangas', city: 'Batangas City', bio: 'Building a beach house.' },
+const PRO_BIOS = [
+  '{name} — trusted {service} and more in {city}, {province}. Free ocular inspection and clear quotations.',
+  '{name} serves homeowners and businesses around {city}. {Service}, done on schedule and within budget.',
+  'Family-run team based in {city}, {province}. We specialise in {service} and stand by our workmanship.',
+  '{Service} for homes and small businesses in {province}. Message us for a free site visit and quotation.',
+  'Licensed and experienced team in {city}. From {service} to full turnover — honest pricing, no hidden charges.',
+];
+const FIRST_NAMES = [
+  'Ramon', 'Joel', 'Arnel', 'Rodel', 'Lia', 'Carlo', 'Grace', 'Mark', 'Ana', 'Paolo', 'Joy', 'Ben', 'Maricel', 'Jun', 'Liza', 'Noel', 'Rhea', 'Dennis', 'Cristina', 'Jerome', 'Aileen', 'Ronald', 'Sheila', 'Edgar', 'Rowena',
+  'Allan', 'Jocelyn', 'Reynaldo', 'Marites', 'Jayson', 'Lorna', 'Erwin', 'Divina', 'Nestor', 'Katrina', 'Rommel', 'Imelda', 'Gilbert', 'Analyn', 'Vincent', 'Teresita', 'Ariel', 'Janet', 'Rolando', 'Michelle',
+  'Efren', 'Rosalie', 'Danilo', 'Camille', 'Wilfredo', 'Hazel', 'Jomar', 'Bernadette', 'Ricky', 'Charmaine',
+];
+const LAST_NAMES = [
+  'Villanueva', 'Bautista', 'Garcia', 'Mendoza', 'Cruz', 'Reyes', 'Tan', 'Aquino', 'Lopez', 'Ramos', 'Santiago', 'Castillo', 'Dela Cruz', 'Santos', 'Flores', 'Gonzales', 'Torres', 'Rivera', 'Navarro', 'Domingo',
+  'Salazar', 'Mercado', 'Pascual', 'Aguilar', 'Valdez', 'Soriano', 'Marquez', 'Lim', 'Francisco', 'Hernandez', 'Manalo', 'Ocampo', 'De Guzman', 'Dizon', 'Magno', 'Abad', 'Javier', 'Sison', 'Cabrera', 'Tolentino',
+];
+const HOMEOWNER_BIOS = [
+  'Planning our first house in {city}.', 'Renovating our family home in {city}.', 'Condo owner looking for good interior and repair people.', 'Building a small rental property.',
+  'Second-floor addition planned for next year.', 'Looking for a reliable team for our farmhouse.', 'New homeowner, lots of small projects ahead!', 'Building a beach house.',
+  'OFW planning a house for my parents in {province}.', 'Fixing up an old family house, one room at a time.', 'Looking for a contractor for our dream home in {city}.', 'Just bought a lot in {province}. Collecting ideas and quotations.',
+  'Small business owner renovating our shop.', 'Need trusted people for repairs around the house.', 'Planning a kitchen and bathroom renovation.',
 ];
 
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -331,7 +537,22 @@ const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-'
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
-const { env, dispose } = await getPlatformProxy({ configPath: 'wrangler.jsonc', persist: true });
+let proxyOptions = { configPath: 'wrangler.jsonc', persist: true };
+if (PROD) {
+  // Same database and bucket as the "production" environment in wrangler.jsonc, reached remotely.
+  const text = readFileSync('wrangler.jsonc', 'utf8');
+  const databaseId = text.slice(text.indexOf('"production"')).match(/"database_id":\s*"([0-9a-f-]{36})"/)?.[1];
+  if (!databaseId) throw new Error('No production database_id in wrangler.jsonc');
+  mkdirSync('.wrangler', { recursive: true });
+  writeFileSync('.wrangler/seed-production.json', JSON.stringify({
+    name: 'tibay-seed', compatibility_date: '2026-11-01',
+    d1_databases: [{ binding: 'DB', database_name: 'tibay', database_id: databaseId, remote: true }],
+    r2_buckets: [{ binding: 'BUCKET', bucket_name: 'tibay-media', remote: true }],
+  }));
+  proxyOptions = { configPath: '.wrangler/seed-production.json', persist: false };
+  console.log('PRODUCTION mode: writing to the deployed database and bucket.');
+}
+const { env, dispose } = await getPlatformProxy(proxyOptions);
 const DB = env.DB;
 const all = async (sql, ...params) => (await DB.prepare(sql).bind(...params).all()).results;
 
@@ -368,22 +589,25 @@ try {
   console.log('Downloading demo photos (first run only)…');
   await ensureImages();
 
-  const passwordHash = hashPassword(DEV_PASSWORD);
+  const passwordHash = hashPassword(PROD ? randomBytes(32).toString('hex') : DEV_PASSWORD); // production: nobody knows it
+  const usedNames = new Set();
   const members = []; // { userId, profileId, name, intent, province, city, professions, premium, username }
 
   function addMember({ name, intent, province, city, profession, bio, services = [], specs = [], premium = false, logoSet = 'logo', daysAgo }) {
-    const base = slug(name).slice(0, 30).replace(/-$/, '');
+    let base = slug(name).slice(0, 30).replace(/-$/, '');
+    for (let n = 2; usedNames.has(base); n++) base = `${slug(name).slice(0, 27).replace(/-$/, '')}-${n}`;
+    usedNames.add(base);
     const userId = `demo_u_${base.replace(/-/g, '_')}`;
     const profileId = `demo_p_${base.replace(/-/g, '_')}`;
     const username = base;
     const created = now - daysAgo * DAY;
     insert('user', { id: userId, name, email: `${base}@demo.tibay.test`, email_verified: 1, role: 'user', banned: 0, two_factor_enabled: 0, created_at: created, updated_at: created });
     insert('account', { id: `demo_a_${base.replace(/-/g, '_')}`, account_id: userId, provider_id: 'credential', user_id: userId, password: passwordHash, created_at: created, updated_at: created });
-    const avatar = intent === 'seeking_contractor' ? (rand() < 0.5 ? image('avatar', userId, 'house') : null) : image('avatar', userId, logoSet);
+    const avatar = intent === 'seeking_contractor' ? null : image('avatar', userId, logoSet);
     const cover = intent === 'seeking_contractor' ? null : image('cover', userId, 'cover');
     insert('profiles', {
       id: profileId, user_id: userId, username, business_name: name, bio, services: JSON.stringify(services), years_experience: intent === 'seeking_contractor' ? null : between(3, 20), province, city,
-      service_areas: JSON.stringify([province]), phone: `0917 ${between(100, 999)} ${between(1000, 9999)}`, contact_email: '', facebook_url: '', messenger_url: '',
+      service_areas: JSON.stringify([province]), phone: PROD ? '' : `0917 ${between(100, 999)} ${between(1000, 9999)}`, // never publish made-up numbers: they may belong to someone contact_email: '', facebook_url: '', messenger_url: '',
       avatar_key: avatar?.key ?? null, cover_key: cover?.key ?? null, intent, is_published: 1, status: 'active', created_at: created, updated_at: created,
     });
     if (profession) insert('profile_professions', { profile_id: profileId, profession });
@@ -394,13 +618,50 @@ try {
     return member;
   }
 
-  NEW_PROS.forEach((p, i) => addMember({ ...p, intent: 'seeking_clients', bio: `${p.name} — trusted ${p.services[0].toLowerCase()} and more in ${p.city.replace('City of ', '')}, ${p.province}. Free ocular inspection and clear quotations.`, daysAgo: 60 - i * 5 }));
-  WORKERS.forEach((w, i) => addMember({ ...w, intent: 'seeking_work', services: [], daysAgo: 30 - i * 3 }));
-  HIRERS.forEach((h, i) => addMember({ ...h, intent: 'hiring', daysAgo: 50 - i * 10 }));
-  HOMEOWNERS.forEach((h, i) => addMember({ ...h, intent: 'seeking_contractor', daysAgo: 25 - i * 2 }));
+  // Refuse to write a location the site does not know: the directory filters would never find it.
+  const knownLocations = JSON.parse(readFileSync(new URL('../src/data/ph-locations.json', import.meta.url), 'utf8'));
+  for (const [province, city] of LOCATIONS) if (!knownLocations[province]?.includes(city)) throw new Error(`Unknown location in LOCATIONS: ${city}, ${province}`);
+
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
+  const shortCity = (city) => city.replace(/^City of /, '').replace(/ City$/, '');
+  const brands = shuffle(BRAND_WORDS);
+  const people = shuffle(FIRST_NAMES.flatMap((first) => LAST_NAMES.map((last) => `${first} ${last}`)));
+  const places = () => shuffle(LOCATIONS);
+  let placeQueue = [];
+  const nextPlace = () => {
+    if (!placeQueue.length) placeQueue = places();
+    const [province, city] = placeQueue.pop();
+    return { province, city };
+  };
+
+  const proTrades = shuffle(PRO_TRADES).slice(0, MEMBER_COUNTS.pros);
+  proTrades.forEach((profession, i) => {
+    const info = TRADE_INFO[profession];
+    const place = nextPlace();
+    const name = `${brands.pop()} ${pick(info.names)}`;
+    const service = info.services[0].toLowerCase();
+    addMember({
+      name, profession, ...place, intent: 'seeking_clients', premium: i < MEMBER_COUNTS.premiumPros, services: info.services, specs: info.specs.slice(0, between(1, info.specs.length)),
+      bio: fill(pick(PRO_BIOS), { name, service, Service: info.services[0], city: shortCity(place.city), province: place.province }),
+      daysAgo: between(20, 240),
+    });
+  });
+  for (let i = 0; i < MEMBER_COUNTS.hirers; i++) {
+    const place = nextPlace();
+    addMember({ name: `${brands.pop()} ${pick(HIRER_ENDINGS)}`, profession: 'general-contractor', ...place, intent: 'hiring', bio: fill(pick(HIRER_BIOS), { city: shortCity(place.city), province: place.province }), daysAgo: between(30, 240) });
+  }
+  const workerTrades = Object.keys(WORKER_TRADES);
+  for (let i = 0; i < MEMBER_COUNTS.workers; i++) {
+    const profession = workerTrades[i % workerTrades.length];
+    addMember({ name: people.pop(), profession, ...nextPlace(), intent: 'seeking_work', services: [], bio: fill(WORKER_TRADES[profession], { n: between(4, 18) }), daysAgo: between(3, 120) });
+  }
+  for (let i = 0; i < MEMBER_COUNTS.homeowners; i++) {
+    const place = nextPlace();
+    addMember({ name: people.pop(), ...place, intent: 'seeking_contractor', bio: fill(pick(HOMEOWNER_BIOS), { city: shortCity(place.city), province: place.province }), daysAgo: between(2, 90) });
+  }
 
   // Existing profiles (from `pnpm db:seed` and your own accounts).
-  const existing = await all(`
+  const existing = PROD ? [] : await all(`
     SELECT p.id, p.user_id AS userId, p.username, p.business_name AS name, p.intent, p.province, p.city, p.avatar_key AS avatarKey, p.cover_key AS coverKey,
            (SELECT group_concat(profession) FROM profile_professions pp WHERE pp.profile_id = p.id) AS professions,
            EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = p.user_id AND s.status = 'active' AND s.current_period_end > ?) AS premium
@@ -466,7 +727,7 @@ try {
       });
     }
     // Add projects to profiles that have none (yours included) and top up the earlier seed profiles.
-    const wanted = member.premium ? 4 : 2;
+    const wanted = member.demo ? 2 : member.premium ? 4 : 2; // 50 sample owners x 2 = 100 projects
     const add = member.seeded || member.demo ? Math.max(0, wanted - mine.length) : mine.length === 0 ? wanted : 0;
     const list = [];
     for (let i = 0; i < add; i++) {
@@ -489,7 +750,7 @@ try {
   const homeowners = members.filter((m) => m.intent === 'seeking_contractor');
   const professionals = members.filter((m) => m.intent === 'seeking_clients');
   const contacted = new Set(); // `${proProfileId}|${userId}`
-  for (const pro of professionals) {
+  for (const pro of PROD ? [] : professionals) {
     const senders = shuffle(homeowners).slice(0, pro.demo || pro.seeded ? between(1, 2) : 3);
     senders.forEach((client, i) => {
       const id = demoId('inq');
@@ -509,7 +770,7 @@ try {
 
   /* ---------------- Reviews ---------------- */
   const reviewers = members.filter((m) => m.demo);
-  for (const pro of professionals) {
+  for (const pro of PROD ? [] : professionals) {
     const pool = shuffle(reviewers.filter((r) => r.userId !== pro.userId));
     const n = pro.premium ? between(5, 9) : between(2, 6);
     pool.slice(0, n).forEach((author) => {
@@ -525,13 +786,14 @@ try {
   run(`UPDATE reviews SET owner_reply_at = created_at + 86400000 WHERE owner_reply IS NOT NULL AND id LIKE 'demo\\_%' ESCAPE '\\'`);
 
   /* ---------------- Community posts, hearts, comments ---------------- */
+  const POST_COUNT = 100;
   const authors = members.filter((m) => m.demo || m.seeded);
   const kindFor = { seeking_clients: ['update', 'showcase', 'showcase', 'hiring'], seeking_work: ['looking_for_work'], hiring: ['hiring', 'update'], seeking_contractor: ['looking_for_contractor'] };
   const posts = [];
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < POST_COUNT; i++) {
     const author = i < 4 ? authors.filter((a) => a.premium && a.intent === 'seeking_clients')[i % 3] ?? pick(authors) : pick(authors);
     const kind = pick(kindFor[author.intent]);
-    const created = i < 4 ? now - between(1, 40) * 3600_000 : now - between(1, 21) * DAY - between(0, 23) * 3600_000;
+    const created = i < 4 ? now - between(1, 40) * 3600_000 : now - between(1, 60) * DAY - between(0, 23) * 3600_000;
     const project = kind === 'showcase' ? pick(projectsByProfile.get(author.profileId) ?? [null]) : null;
     const body = pick(POSTS[kind]).replace('{city}', author.city.replace('City of ', '')).replace('{province}', author.province);
     const id = demoId('post');
@@ -551,7 +813,7 @@ try {
   run(`UPDATE posts SET heart_count = (SELECT COUNT(*) FROM post_hearts h WHERE h.post_id = posts.id), comment_count = (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = posts.id AND c.status = 'active') WHERE id LIKE 'demo\\_%' ESCAPE '\\'`);
 
   /* ---------------- Write everything ---------------- */
-  console.log(`Uploading ${uploads.length} images to the local bucket…`);
+  console.log(`Uploading ${uploads.length} images to the ${PROD ? 'production' : 'local'} bucket…`);
   for (let i = 0; i < uploads.length; i += 10) await Promise.all(uploads.slice(i, i + 10).map(([key, bytes]) => env.BUCKET.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } })));
   const count = statements.length;
   await flush();
@@ -559,9 +821,10 @@ try {
   const totals = (await all(`SELECT (SELECT COUNT(*) FROM user WHERE id LIKE 'demo\\_%' ESCAPE '\\') AS members, (SELECT COUNT(*) FROM projects) AS projects, (SELECT COUNT(*) FROM project_photos) AS photos,
     (SELECT COUNT(*) FROM posts) AS posts, (SELECT COUNT(*) FROM reviews) AS reviews, (SELECT COUNT(*) FROM inquiries) AS requests`))[0];
   console.log(`\nDemo data ready (${count} rows written).`);
+  console.log(`  ${uploads.length} images uploaded, ${new Set(uploads.map(([, bytes]) => bytes)).size} different files; project/post photos used more than once: ${repeats.work}; avatars/covers reused: ${repeats.other}`);
   console.log(`  ${totals.members} demo members · ${totals.projects} projects · ${totals.photos} project photos · ${totals.posts} posts · ${totals.reviews} reviews · ${totals.requests} requests`);
-  console.log(`  Demo logins use the password "${DEV_PASSWORD}", e.g. lia-cruz@demo.tibay.test (homeowner), dakila-design-build@demo.tibay.test (Premium contractor).`);
-  console.log('  Remove it all with: pnpm db:seed:demo --remove');
+  if (!PROD) console.log(`  Demo logins use the password "${DEV_PASSWORD}", e.g. lia-cruz@demo.tibay.test (homeowner), dakila-design-build@demo.tibay.test (Premium contractor).`);
+  console.log(`  Remove it all with: ${PROD ? 'node scripts/seed-demo.mjs --production --remove' : 'pnpm db:seed:demo --remove'}`);
 } finally {
   await dispose();
 }
