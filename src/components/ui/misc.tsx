@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium', {
+const badgeVariants = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-semibold', {
   variants: {
     variant: {
       neutral: 'bg-muted text-foreground',
@@ -32,7 +32,7 @@ type StateProps = { icon?: React.ReactNode; title: string; description?: string;
 export function EmptyState({ icon, title, description, action, className }: StateProps) {
   return (
     <div className={cn('flex animate-fade-in flex-col items-center gap-3 rounded-xl border border-dashed bg-subtle/50 px-6 py-12 text-center', className)}>
-      {icon && <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-5">{icon}</div>}
+      {icon && <div className="flex size-11 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-5">{icon}</div>}
       <div className="grid gap-1">
         <p className="font-medium">{title}</p>
         {description && <p className="mx-auto max-w-sm text-sm text-muted-foreground">{description}</p>}
@@ -58,7 +58,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="border-l-4 border-brand pl-3 text-3xl font-semibold leading-tight">{title}</h1>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

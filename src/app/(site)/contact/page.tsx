@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Contact', description: 'Questions, f
 export default function ContactPage() {
   return (
     <div className="container-page max-w-xl py-10">
-      <h1 className="text-3xl font-semibold">Contact us</h1>
+      <h1 className="border-l-4 border-brand pl-3 text-3xl font-semibold leading-tight sm:text-4xl">Contact us</h1>
       <p className="mt-2 text-muted-foreground">Questions, feedback, billing concerns or data privacy requests — we read every message.</p>
       <Card className="mt-6">
         <CardContent>

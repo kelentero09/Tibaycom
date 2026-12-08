@@ -11,20 +11,23 @@ export function ProfessionalCard({ pro }: { pro: DirectoryCard }) {
   const image = imageUrl(pro.avatarKey ?? pro.logoKey);
   return (
     <Link href={`/p/${pro.username}`} className="card-interactive flex h-full gap-4 rounded-xl border bg-background p-4">
-      <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xl font-semibold text-muted-foreground">
+      <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted font-display text-2xl font-semibold text-muted-foreground">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {image ? <img src={image} alt="" loading="lazy" decoding="async" data-fade className="size-full object-cover" /> : pro.businessName[0]?.toUpperCase()}
       </div>
       <div className="grid min-w-0 content-start gap-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate font-semibold">{pro.businessName}</h3>
-          {pro.rating && <RatingBadge average={pro.rating.average} count={pro.rating.count} />}
-          {pro.isPremium && (
-            <Badge variant="warning" className="shrink-0">
-              <Sparkles className="size-3" aria-hidden /> Featured
-            </Badge>
-          )}
-        </div>
+        {/* The name gets its own line so long business names are not cut off by the rating and badge. */}
+        <h3 className="line-clamp-2 font-semibold leading-snug">{pro.businessName}</h3>
+        {(pro.rating || pro.isPremium) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {pro.rating && <RatingBadge average={pro.rating.average} count={pro.rating.count} />}
+            {pro.isPremium && (
+              <Badge variant="warning" className="shrink-0">
+                <Sparkles className="size-3" aria-hidden /> Featured
+              </Badge>
+            )}
+          </div>
+        )}
         {pro.intent !== 'seeking_clients' && <p className="text-xs font-medium text-primary">{INTENT_INFO[pro.intent].short}</p>}
         <div className="flex flex-wrap gap-1.5">
           {pro.professions.slice(0, 2).map((slug) => (

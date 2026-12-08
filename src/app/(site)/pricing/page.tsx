@@ -22,7 +22,7 @@ export default async function PricingPage() {
   return (
     <div className="container-page grid gap-12 py-10">
       <div className="grid gap-2">
-        <h1 className="text-3xl font-semibold sm:text-4xl">{t.pricing.title}</h1>
+        <h1 className="border-l-4 border-brand pl-3 text-3xl font-semibold leading-tight sm:text-4xl">{t.pricing.title}</h1>
         <p className="max-w-xl text-muted-foreground">{t.pricing.subtitle}</p>
       </div>
       <PricingTable config={config} freeHref={session ? '/onboarding' : '/register'} premiumHref={session ? '/account/subscription' : '/register'} labels={t.pricing} />

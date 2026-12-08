@@ -41,7 +41,7 @@ export default async function DirectoryPage({ searchParams }: Props) {
   return (
     <div className="container-page grid gap-6 py-8">
       <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold sm:text-3xl">{t.directory.title}</h1>
+        <h1 className="border-l-4 border-brand pl-3 text-3xl font-semibold leading-tight sm:text-4xl">{t.directory.title}</h1>
         <p className="text-muted-foreground">{t.directory.subtitle}</p>
       </div>
       <DirectoryFilters

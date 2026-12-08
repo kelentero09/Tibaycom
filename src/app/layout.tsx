@@ -1,5 +1,6 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
+import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { Toaster } from 'sonner';
 import { getLocale } from '@/server/locale';
 
@@ -16,12 +17,17 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#0f172a', width: 'device-width', initialScale: 1 };
+// Self-hosted at build time (no request to Google from the browser). Barlow is a signage-style grotesque: the
+// regular cut for text, the condensed cut for titles. `latin-ext` carries ñ and the peso sign.
+const barlow = Barlow({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700'], variable: '--font-barlow', display: 'swap' });
+const barlowCondensed = Barlow_Condensed({ subsets: ['latin', 'latin-ext'], weight: ['600', '700'], variable: '--font-barlow-condensed', display: 'swap' });
+
+export const viewport: Viewport = { themeColor: '#0f2a47', width: 'device-width', initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={locale === 'fil' ? 'fil-PH' : 'en-PH'}>
+    <html lang={locale === 'fil' ? 'fil-PH' : 'en-PH'} className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body className="flex min-h-dvh flex-col">
         {children}
         <Toaster position="top-center" richColors closeButton toastOptions={{ className: 'shadow-lift' }} />

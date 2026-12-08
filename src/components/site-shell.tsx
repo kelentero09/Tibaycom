@@ -12,16 +12,16 @@ import { UserMenu } from './user-menu';
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={`group inline-flex items-center gap-2 font-semibold tracking-tight ${className ?? ''}`} aria-label="Tibay home">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-transform duration-200 group-hover:-rotate-6">
-        <HardHat className="size-4.5" aria-hidden />
+    <Link href="/" className={`group inline-flex items-center gap-2 ${className ?? ''}`} aria-label="Tibay home">
+      <span className="flex size-8 items-center justify-center rounded-sm bg-brand text-brand-foreground shadow-[inset_0_-2px_0_rgb(0_0_0/0.18)] transition-transform duration-200 group-hover:-rotate-6">
+        <HardHat className="size-5" strokeWidth={2.25} aria-hidden />
       </span>
-      <span className="text-lg">Tibay</span>
+      <span className="font-display text-2xl font-bold uppercase leading-none tracking-wide">Tibay</span>
     </Link>
   );
 }
 
-const navLink = 'rounded-md px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground';
+const navLink = 'rounded-md px-1.5 py-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground sm:px-3 sm:text-sm';
 
 export async function SiteHeader() {
   const [session, t, locale] = await Promise.all([getSession(), getT(), getLocale()]);
@@ -32,7 +32,8 @@ export async function SiteHeader() {
     session ? countUnreadSentRequests(session.user.id) : 0,
   ]);
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
+      <div className="hazard-stripe h-1" aria-hidden />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow-lift">
         Skip to content
       </a>
@@ -68,7 +69,7 @@ export async function SiteHeader() {
           )}
         </div>
       </div>
-      <nav aria-label="Main mobile" className="container-page flex gap-1 border-t py-1 text-sm sm:hidden">
+      <nav aria-label="Main mobile" className="container-page flex gap-0.5 overflow-x-auto border-t py-1 sm:hidden">
         <Link href="/directory" className={navLink}>
           {t.nav.find}
         </Link>
@@ -99,21 +100,23 @@ export async function SiteFooter() {
     { href: '/terms', label: t.footer.terms },
   ];
   return (
-    <footer className="mt-20 border-t bg-subtle">
-      <div className="container-page flex flex-col gap-8 py-12 sm:flex-row sm:items-start sm:justify-between">
+    <footer className="relative mt-20 bg-primary text-primary-foreground">
+      <div className="bg-capiz pointer-events-none absolute inset-0" aria-hidden />
+      <div className="relative h-1 bg-brand" aria-hidden />
+      <div className="container-page relative flex flex-col gap-8 py-12 sm:flex-row sm:items-start sm:justify-between">
         <div className="grid gap-3">
           <Logo />
-          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{t.footer.tagline}</p>
+          <p className="max-w-xs text-sm leading-relaxed text-white/70">{t.footer.tagline}</p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-2.5 text-sm">
           {links.map((link) => (
-            <Link key={link.href} href={link.href} className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            <Link key={link.href} href={link.href} className="text-white/75 underline-offset-4 hover:text-brand hover:underline">
               {link.label}
             </Link>
           ))}
         </nav>
       </div>
-      <div className="container-page border-t py-5 text-xs text-muted-foreground">
+      <div className="container-page relative border-t border-white/15 py-5 text-xs text-white/60">
         © {new Date().getFullYear()} Tibay. {t.footer.rights}
       </div>
     </footer>

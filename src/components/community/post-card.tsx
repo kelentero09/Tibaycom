@@ -117,7 +117,7 @@ export function PostCard({ post, viewer, linkToPost = true, onDeleted }: { post:
   }
 
   return (
-    <article className="grid gap-3 rounded-xl border bg-background p-4 shadow-card sm:p-5">
+    <article className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border bg-background p-4 shadow-card sm:p-5">
       <header className="flex items-start gap-3">
         <Link href={`/p/${post.author.username}`} className="shrink-0" tabIndex={-1} aria-hidden>
           <Avatar url={post.author.avatarUrl} name={post.author.businessName} />

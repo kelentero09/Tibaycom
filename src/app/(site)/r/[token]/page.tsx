@@ -34,7 +34,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ token: 
           {avatar ? <img src={avatar} alt="" className="size-full object-cover" /> : businessName[0]?.toUpperCase()}
         </div>
         <div className="grid">
-          <h1 className="text-lg font-semibold">Your request to {businessName}</h1>
+          <h1 className="font-sans text-lg font-semibold">Your request to {businessName}</h1>
           {profileActive ? (
             <Link href={`/p/${username}`} className="text-sm text-muted-foreground hover:underline">
               View their profile

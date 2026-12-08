@@ -1,39 +1,55 @@
 @import 'tailwindcss';
 
-/* Design tokens — the single source for colour, radius, shadow, motion and type. */
+/*
+ * Design tokens — the single source for colour, radius, shadow, motion and type.
+ *
+ * Theme: a Philippine building site and drafting table. Blueprint navy for structure, hard-hat yellow for the one
+ * thing to do next, rebar rust for links, and warm concrete greys instead of cool slate. Corners are squared like
+ * cut steel and sheet edges. Patterns (blueprint grid, capiz-window lattice, hazard stripe) are utilities below.
+ */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
 
+  /* Surfaces: the page is poured concrete, cards are white sheets laid on it. */
+  --color-canvas: #f5f3ee;
   --color-background: #ffffff;
-  --color-foreground: #0f172a;
-  --color-muted: #f1f5f9;
-  --color-muted-foreground: #5b6779;
-  --color-subtle: #f8fafc;
-  --color-border: #e2e8f0;
-  --color-input: #cbd5e1;
-  --color-ring: #0f172a;
+  --color-foreground: #1a1f26;
+  --color-muted: #ebe8e0;
+  --color-muted-foreground: #585e66;
+  --color-subtle: #f1eee7;
+  --color-border: #dcd8cd;
+  --color-input: #c4bfb2;
+  --color-ring: #0f2a47;
 
-  --color-primary: #0f172a;
+  /* Blueprint navy. */
+  --color-primary: #0f2a47;
   --color-primary-foreground: #ffffff;
-  --color-accent: #c2410c;
+  /* Hard-hat yellow: fills only (buttons, markers, stripes) — always with dark text on top. */
+  --color-brand: #ffc21a;
+  --color-brand-strong: #f2b200;
+  --color-brand-foreground: #1a1f26;
+  /* Rebar rust: links and small coloured text, readable on white and on concrete. */
+  --color-accent: #a8430b;
   --color-accent-foreground: #ffffff;
-  --color-accent-soft: #fff7ed;
+  --color-accent-soft: #fff3d1;
   --color-success: #15803d;
   --color-success-soft: #f0fdf4;
-  --color-warning: #a16207;
-  --color-warning-soft: #fefce8;
+  --color-warning: #92570a;
+  --color-warning-soft: #fef6dc;
   --color-destructive: #b91c1c;
   --color-destructive-soft: #fef2f2;
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
 
   /* Two elevations only: resting cards and floating surfaces. */
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
-  --shadow-lift: 0 4px 6px -2px rgb(15 23 42 / 0.05), 0 12px 24px -6px rgb(15 23 42 / 0.12);
-  --shadow-float: 0 8px 16px -4px rgb(15 23 42 / 0.1), 0 24px 48px -12px rgb(15 23 42 / 0.22);
+  --shadow-card: 0 1px 0 rgb(15 42 71 / 0.04), 0 1px 3px rgb(15 42 71 / 0.07);
+  --shadow-lift: 0 4px 6px -2px rgb(15 42 71 / 0.06), 0 12px 24px -6px rgb(15 42 71 / 0.14);
+  --shadow-float: 0 8px 16px -4px rgb(15 42 71 / 0.12), 0 24px 48px -12px rgb(15 42 71 / 0.24);
 
   /* One easing curve and three durations keep motion consistent and quick. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -100,7 +116,7 @@
     scroll-padding-top: 5rem;
   }
   body {
-    background: var(--color-background);
+    background: var(--color-canvas);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -116,8 +132,16 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
     text-wrap: balance;
+  }
+  /* Page and section titles use the condensed display face, like lettering on a drawing sheet or site signage. */
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: 0.005em;
+  }
+  h3 {
+    letter-spacing: -0.01em;
   }
   p {
     text-wrap: pretty;
@@ -190,16 +214,69 @@
   animation-delay: calc(min(var(--i, 0), 8) * 45ms);
 }
 
-/* Faint blueprint grid behind hero sections. */
+/* Drafting-paper grid: fine lines every 8px, heavier every 40px. For light surfaces. */
 @utility bg-blueprint {
   background-image:
-    linear-gradient(to right, rgb(15 23 42 / 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgb(15 23 42 / 0.045) 1px, transparent 1px);
-  background-size: 32px 32px;
+    linear-gradient(to right, rgb(15 42 71 / 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgb(15 42 71 / 0.07) 1px, transparent 1px),
+    linear-gradient(to right, rgb(15 42 71 / 0.03) 1px, transparent 1px), linear-gradient(to bottom, rgb(15 42 71 / 0.03) 1px, transparent 1px);
+  background-size:
+    40px 40px,
+    40px 40px,
+    8px 8px,
+    8px 8px;
   mask-image: linear-gradient(to bottom, black 40%, transparent);
 }
 
+/* The same grid in white, for navy surfaces — reads as a blueprint. */
+@utility bg-blueprint-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.09) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size:
+    40px 40px,
+    40px 40px,
+    8px 8px,
+    8px 8px;
+}
+
+/* Capiz-shell window lattice of the bahay na bato: small square panes inside heavier frames. For navy surfaces. */
+@utility bg-capiz {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.1) 2px, transparent 2px), linear-gradient(to bottom, rgb(255 255 255 / 0.1) 2px, transparent 2px),
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size:
+    96px 96px,
+    96px 96px,
+    24px 24px,
+    24px 24px;
+}
+
+/* Site-barrier stripe. Use sparingly: one thin band at the top of the page, one on the closing call to action. */
+@utility hazard-stripe {
+  background-image: repeating-linear-gradient(-45deg, var(--color-brand) 0 12px, var(--color-foreground) 12px 24px);
+}
+
+/* Small uppercase label above a section title, with a yellow survey marker. */
+@utility eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  &::before {
+    content: '';
+    width: 0.625rem;
+    height: 0.625rem;
+    background: var(--color-brand);
+    flex: none;
+  }
+}
+
 @utility skeleton-shimmer {
-  background: linear-gradient(90deg, var(--color-muted) 25%, #e8eef5 37%, var(--color-muted) 63%);
+  background: linear-gradient(90deg, var(--color-muted) 25%, #f6f3ec 37%, var(--color-muted) 63%);
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
 }
