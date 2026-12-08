@@ -47,8 +47,8 @@
         "PUBLIC_SITE_URL": "https://tibay.kelentero09.workers.dev",
         "SUPPORT_EMAIL": "support@example.com",
         "EMAIL_FROM": "Tibay <no-reply@example.com>",
-        // Cloudflare's always-pass TEST key: no bot protection. Replace with a real Turnstile widget before launch.
-        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+        // Real Turnstile widget "Tibay" (managed), allowed for the workers.dev hostname only.
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGljqm14SUQ75LXf",
         // SANDBOX plans (created by scripts/paypal-sandbox-setup.mjs): no real money. Going live means
         // switching these three to "live" and the live plan ids above, plus a live app's secrets.
         "PAYPAL_ENV": "sandbox",
