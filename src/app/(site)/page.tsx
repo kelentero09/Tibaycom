@@ -11,20 +11,12 @@ import { getSession } from '@/server/auth';
 import { getFeed } from '@/server/community';
 import { getPlanConfig } from '@/server/entitlements';
 import { getT } from '@/server/locale';
-import { getEnv } from '@/server/db';
 import { getMemberAvatars, searchDirectory } from '@/server/profiles';
-import { getCommunityStats } from '@/server/reviews';
 import { imageUrl } from '@/server/storage';
 
 const featureIcons = [Images, FileText, Search, QrCode];
-/**
- * Member count for the hero. Local/demo environments show a placeholder "10,000+"; in production it is always the
- * real total (rounded down, e.g. "120+"), and is left out until it reaches SOCIAL_PROOF_MIN.
- */
-const DEMO_MEMBER_COUNT = 10_000;
-const SOCIAL_PROOF_MIN = 20;
-const roundDown = (n: number) => (n >= 1000 ? Math.floor(n / 100) * 100 : n >= 100 ? Math.floor(n / 10) * 10 : n);
-const memberLabel = (n: number) => `${roundDown(n).toLocaleString('en-PH')}${n >= DEMO_MEMBER_COUNT || n > roundDown(n) ? '+' : ''} members`;
+/** Hero social-proof line. A fixed marketing figure chosen by the owner — it is NOT the real member count. */
+const MEMBERS_TEXT = 'Joined by 5,000+ members and growing';
 
 const featuredProfessions = ['general-contractor', 'architect', 'civil-engineer', 'electrician', 'plumber', 'carpenter', 'painter', 'welder'];
 
@@ -32,11 +24,9 @@ export default async function HomePage() {
   const session = await getSession();
   // Members get their own home: shortcuts, the community feed and professionals nearby.
   if (session) return <MemberHome user={{ id: session.user.id, name: session.user.name }} />;
-  const [config, latest, t, stats, faces, feed] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getCommunityStats(), getMemberAvatars(5), getFeed(feedQuerySchema.parse({}), null)]);
+  const [config, latest, t, faces, feed] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getMemberAvatars(5), getFeed(feedQuerySchema.parse({}), null)]);
   const posts = [...feed.featured, ...feed.posts].slice(0, 6);
   const joinHref = '/register';
-  const members = getEnv().APP_ENV === 'production' ? stats.members : DEMO_MEMBER_COUNT;
-  const membersText = members >= SOCIAL_PROOF_MIN ? `Joined by ${memberLabel(members)} and growing` : 'Join builders across the Philippines';
   return (
     <>
       <section className="relative overflow-hidden border-b bg-subtle">
@@ -80,7 +70,7 @@ export default async function HomePage() {
                 ))}
               </ul>
             )}
-            <p className="text-sm font-medium">{membersText}</p>
+            <p className="text-sm font-medium">{MEMBERS_TEXT}</p>
           </div>
           <p className="stagger text-sm text-muted-foreground" style={{ '--i': 6 } as React.CSSProperties}>
             Already a member?{' '}
