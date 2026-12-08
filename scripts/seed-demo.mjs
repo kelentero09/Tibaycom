@@ -10,7 +10,7 @@
 //   node scripts/seed-demo.mjs --production            the same sample content on the DEPLOYED site (owner's decision)
 //   node scripts/seed-demo.mjs --production --remove   remove it from the deployed site
 // In production mode the sample accounts cannot be signed in to, no phone numbers are published, real members'
-// profiles are never touched, and no reviews or private requests are created.
+// profiles are never touched, and and no private requests are created. Sample reviews are included, none marked verified.
 // Photos are freely licensed images from Wikimedia Commons, downloaded once into .wrangler/demo-images/.
 import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -325,6 +325,7 @@ const UPDATES = [
   ['Finishing works started', 'Plastering, ceiling framing and tiling in progress.'],
 ];
 
+// Sample reviews in English, Tagalog and Bisaya.
 const REVIEW_TEXT = {
   5: [
     'Very professional from start to finish. The team arrived on time every day and cleaned up after work. Our house was turned over two weeks early.',
@@ -334,20 +335,56 @@ const REVIEW_TEXT = {
     'Honest and reliable. They sent photo updates every week while we were working abroad.',
     'Ang linis ng finishing! Walang sablay. Salamat sa buong team.',
     'They fixed a problem another contractor left behind, quickly and at a fair price. Very satisfied.',
+    'Napakabait at napakasipag ng mga tao nila. Natapos ang trabaho bago pa ang deadline. Maraming salamat po!',
+    'Maayos kausap, malinaw ang presyo, at walang dagdag na singil. Siguradong babalik kami sa susunod na project.',
+    'Hindi kami nagsisi na sila ang kinuha namin. Pulido ang gawa at matibay ang materyales.',
+    'OFW ako kaya sa video call lang kami nag-uusap, pero araw-araw may update at litrato. Panalo ang serbisyo!',
+    'Ang galing! Sinunod talaga ang design na gusto namin at pasok pa sa budget.',
+    'Mabilis sumagot sa chat, dumating sa tamang oras, at malinis mag-iwan ng site. Lubos na inirerekomenda.',
+    'Nindot kaayo ang ilang trabaho! Limpyo ug paspas. Salamat kaayo sa tibuok team.',
+    'Maayo kaayo sila mo-trabaho. Klaro ang presyo ug walay tinago nga bayranan. Balikan gyud namo.',
+    'Kusog mo-reply ug moabot sa saktong oras. Lig-on ug nindot ang resulta. Daghang salamat!',
+    'Sulit kaayo ang bayad. Hapsay ang finishing ug buotan ang mga trabahante.',
+    'Wala mi nagmahay nga sila among gikuha. Nahuman sa saktong panahon ug nindot kaayo tan-awon.',
+    'Great communication from the first site visit to turnover. They treated our home like their own.',
+    'Fair price, skilled workers and a very neat job. Our neighbours have already asked for their contact.',
+    'They finished ahead of schedule and the quality is better than we expected. Five stars!',
+    'Detailed quotation and they stuck to it. No surprise costs at the end. Thank you!',
+    'Third time we have hired them and they are consistent every time. Trustworthy team.',
+    'They gave practical advice that saved us money and the result looks beautiful.',
+    'Friendly crew, careful work and they cleaned everything before leaving. Will definitely recommend.',
   ],
   4: [
     'Good quality work. A few days of delay because of the rain, but they kept us informed the whole time.',
     'Maayos ang finishing. Minor touch-ups were needed after turnover but they came back the next day to fix them.',
     'Fair price and friendly crew. Replies could be a bit faster, but overall we are happy with the result.',
     'Solid work and good advice on materials. Would hire again.',
+    'Maganda ang kinalabasan. Medyo natagalan lang nang ilang araw dahil sa ulan, pero sulit naman.',
+    'Okay ang trabaho at mababait ang mga tao. May kaunting inayos pagkatapos pero binalikan agad nila.',
+    'Maayos ang gawa at tapat sa presyo. Sana lang mas mabilis ang sagot sa mga mensahe.',
+    'Nindot ang resulta. Nalangan lang og gamay tungod sa ulan, pero okay ra kaayo.',
+    'Maayo ang trabaho ug barato ra. Naa lay gamay nga gi-ayo human sa turnover pero gibalikan dayon nila.',
+    'Good workmanship overall. Scheduling was a little tight but they delivered.',
+    'Happy with the result. Materials arrived late once, otherwise a smooth project.',
+    'Quality is very good for the price. Communication could be a little better.',
   ],
-  3: ['The result is okay but the project took a month longer than promised. Workmanship is decent.', 'Quality is good but we had to follow up a lot on the schedule.'],
+  3: [
+    'The result is okay but the project took a month longer than promised. Workmanship is decent.',
+    'Quality is good but we had to follow up a lot on the schedule.',
+    'Ayos naman ang gawa pero natagalan nang husto. Kailangan pang i-follow up palagi.',
+    'Okay ra ang trabaho pero dugay kaayo nahuman. Kinahanglan pa permi i-follow up.',
+    'Decent work, but the final cost was higher than the first estimate.',
+  ],
 };
 const OWNER_REPLIES = [
   'Salamat po sa tiwala! It was a pleasure working on your home.',
   'Thank you for the kind words. See you on the next project!',
   'Thank you for the honest feedback. We now assign an extra crew during the rainy season so this will not happen again.',
   'Maraming salamat po! Enjoy your new home.',
+  'Salamat kaayo sa inyong pagsalig! Hangtod sa sunod nga project.',
+  'Maraming salamat po sa magandang review. Nandito lang kami kung may kailangan pa kayo.',
+  'Daghang salamat! Nalipay mi nga nakatabang mi sa inyong balay.',
+  'Thank you! It was a pleasure working with you and your family.',
 ];
 
 const POSTS = {
@@ -769,16 +806,22 @@ try {
   }
 
   /* ---------------- Reviews ---------------- */
+  // Sample reviews are written on the deployed site too (the owner's decision). Homeowners review first, then other
+  // members; one profile never shows the same text twice. On the deployed site none is marked "verified".
   const reviewers = members.filter((m) => m.demo);
-  for (const pro of PROD ? [] : professionals) {
-    const pool = shuffle(reviewers.filter((r) => r.userId !== pro.userId));
-    const n = pro.premium ? between(5, 9) : between(2, 6);
+  for (const pro of professionals) {
+    const others = reviewers.filter((r) => r.userId !== pro.userId);
+    const pool = [...shuffle(others.filter((r) => r.intent === 'seeking_contractor')), ...shuffle(others.filter((r) => r.intent !== 'seeking_contractor'))];
+    const n = pro.premium ? between(9, 22) : between(4, 13);
+    const texts = { 5: shuffle(REVIEW_TEXT[5]), 4: shuffle(REVIEW_TEXT[4]), 3: shuffle(REVIEW_TEXT[3]) };
     pool.slice(0, n).forEach((author) => {
       const r = rand();
-      const rating = r < 0.6 ? 5 : r < 0.9 ? 4 : 3;
-      const created = now - between(2, 120) * DAY;
+      let rating = r < 0.62 ? 5 : r < 0.92 ? 4 : 3;
+      if (!texts[rating].length) rating = texts[5].length ? 5 : texts[4].length ? 4 : 3;
+      if (!texts[rating].length) return;
+      const created = now - between(2, 150) * DAY;
       insert('reviews', {
-        id: demoId('rev'), profile_id: pro.profileId, author_user_id: author.userId, rating, body: pick(REVIEW_TEXT[rating]), verified: contacted.has(`${pro.profileId}|${author.userId}`) || rand() < 0.3 ? 1 : 0,
+        id: demoId('rev'), profile_id: pro.profileId, author_user_id: author.userId, rating, body: texts[rating].pop(), verified: !PROD && (contacted.has(`${pro.profileId}|${author.userId}`) || rand() < 0.3) ? 1 : 0,
         owner_reply: pro.demo && rand() < 0.45 ? pick(OWNER_REPLIES) : null, owner_reply_at: null, status: 'active', created_at: created, updated_at: created,
       });
     });
