@@ -10,7 +10,7 @@ export default async function AdminTransactionsPage({ searchParams }: { searchPa
   return (
     <AdminListPage
       title="Transactions"
-      description="Every checkout attempt and payment. Refunds are issued from the PayMongo dashboard and sync back here by webhook."
+      description="Every subscription payment. Refunds are issued from the PayPal dashboard and sync back here by webhook."
       resource="transactions"
       searchParams={searchParams}
       searchPlaceholder="Search email, payment id or reference"
@@ -25,7 +25,7 @@ export default async function AdminTransactionsPage({ searchParams }: { searchPa
         { key: 'netAmount', header: 'Net', type: 'money' },
         { key: 'refundedAmount', header: 'Refunded', type: 'money' },
         { key: 'paymentMethod', header: 'Method' },
-        { key: 'providerPaymentId', header: 'PayMongo ID' },
+        { key: 'providerPaymentId', header: 'PayPal transaction ID' },
         { key: 'livemode', header: 'Live', type: 'boolean' },
       ]}
     />

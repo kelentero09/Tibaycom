@@ -1,35 +1,46 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authMock, call, count, createProfile, createUser, env, installFetchMock, one, outbound, sessionResource, setSubscription, setupTestPlatform, teardownTestPlatform, webhookRequest } from './harness';
+import { authMock, call, count, createProfile, createUser, env, installFetchMock, one, outbound, PAYPAL, paypalSubscription, paypalWebhook, setSubscription, setupTestPlatform, teardownTestPlatform } from './harness';
 
 vi.mock('@/server/auth', () => authMock());
 
 import { POST as cancelRoute } from '@/app/api/billing/cancel/route';
-import { POST as checkoutRoute } from '@/app/api/billing/checkout/route';
-import { POST as verifyRoute } from '@/app/api/billing/verify/route';
+import { POST as activateRoute } from '@/app/api/billing/paypal/activate/route';
 import { POST as createProject } from '@/app/api/projects/route';
-import { POST as webhook } from '@/app/api/webhooks/paymongo/route';
+import { POST as webhook } from '@/app/api/webhooks/paypal/route';
 import { runSubscriptionMaintenance } from '@/server/billing';
 import { getEntitlements } from '@/server/entitlements';
+import type { PaypalSubscription } from '@/server/paypal';
 
 const DAY = 86_400_000;
+const GRACE_DAYS = 3;
 const project = { title: 'Project', description: '', location: '', year: null };
 let userCounter = 0;
+let saleCounter = 0;
 
-/** Fresh user + pending checkout for each scenario. */
-async function startCheckout(interval: 'monthly' | 'annual' = 'monthly', extraBody: Record<string, unknown> = {}) {
+/** Fresh Free user for each scenario. */
+async function buyer() {
   const user = `buyer${++userCounter}`;
   await createUser(user);
   await createProfile(user);
-  const response = await call(checkoutRoute, { as: user, body: { interval, ...extraBody } });
-  expect(response.status).toBe(200);
-  const paymentId = String(response.data.paymentId);
-  const row = await one<{ checkout_session_id: string; amount: number }>('SELECT * FROM payments WHERE id = ?', paymentId);
-  return { user, paymentId, sessionId: row!.checkout_session_id, amount: row!.amount, checkoutUrl: String(response.data.checkoutUrl) };
+  return user;
 }
-const pay = (sessionId: string, patch: Partial<{ amount: number; livemode: boolean; paymentId: string }> = {}) => Object.assign(outbound.sessions.get(sessionId)!, { paid: true, ...patch });
-const paidEvent = (id: string, sessionId: string) => webhookRequest({ id, type: 'checkout_session.payment.paid', resource: sessionResource(outbound.sessions.get(sessionId)!) });
-const subscription = (user: string) => one<{ status: string; interval: string; price_amount: number; current_period_start: number; current_period_end: number; cancel_at_period_end: number }>('SELECT * FROM subscriptions WHERE user_id = ?', user);
+const activate = (user: string | null, subscriptionId: string) => call(activateRoute, { as: user, body: { subscriptionId } });
+/** The charge PayPal reports for a subscription (`PAYMENT.SALE.COMPLETED` resource). */
+const sale = (sub: PaypalSubscription, patch: Record<string, unknown> = {}) => ({
+  id: `SALE${++saleCounter}`,
+  state: 'completed',
+  billing_agreement_id: sub.id,
+  amount: { total: sub.plan_id === PAYPAL.annual ? '3990.00' : '399.00', currency: 'PHP' },
+  transaction_fee: { value: '17.96', currency: 'PHP' },
+  create_time: new Date().toISOString(),
+  ...patch,
+});
+const saleEvent = (id: string, resource: unknown) => paypalWebhook({ id, type: 'PAYMENT.SALE.COMPLETED', resource });
+const subscriptionEvent = (id: string, type: string, sub: PaypalSubscription) => paypalWebhook({ id, type: `BILLING.SUBSCRIPTION.${type}`, resource: { id: sub.id } });
+const subscription = (user: string) =>
+  one<{ status: string; interval: string; price_amount: number; current_period_start: number; current_period_end: number; cancel_at_period_end: number; provider_subscription_id: string | null }>('SELECT * FROM subscriptions WHERE user_id = ?', user);
 const plan = async (user: string) => (await getEntitlements(user)).plan;
+const paidCount = (user: string) => count("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND status = 'paid'", user);
 
 beforeAll(async () => {
   await setupTestPlatform();
@@ -38,217 +49,252 @@ beforeAll(async () => {
 afterAll(teardownTestPlatform);
 beforeEach(() => {
   outbound.emails.length = 0;
-  outbound.paymongoDown = false;
+  outbound.paypalCancelled.length = 0;
+  outbound.paypalDown = false;
 });
 
-describe('checkout creation', () => {
-  it('uses the server-side price and ignores any amount sent by the client', async () => {
-    const checkout = await startCheckout('annual', { amount: 100, price: 1, priceAmount: 1 });
-    expect(checkout.amount).toBe(399_000);
-    const sent = outbound.checkoutRequests.at(-1)!;
-    expect((sent.body.data.attributes.line_items as { amount: number }[])[0]!.amount).toBe(399_000);
-    expect(sent.idempotencyKey).toBe(checkout.paymentId);
-    expect(sent.body.data.attributes.reference_number).toBe(checkout.paymentId);
-    expect(checkout.checkoutUrl).toContain('checkout.paymongo.test');
-    expect(await plan(checkout.user)).toBe('free');
-  });
-
-  it('rejects unknown plans and unauthenticated buyers', async () => {
-    await createUser('window-shopper');
-    expect((await call(checkoutRoute, { as: 'window-shopper', body: { interval: 'lifetime' } })).status).toBe(422);
-    expect((await call(checkoutRoute, { body: { interval: 'monthly' } })).status).toBe(401);
-  });
-
-  it('fails cleanly when PayMongo is unavailable', async () => {
-    await createUser('unlucky');
-    outbound.paymongoDown = true;
-    expect((await call(checkoutRoute, { as: 'unlucky', body: { interval: 'monthly' } })).status).toBe(502);
-    expect((await one<{ status: string }>("SELECT status FROM payments WHERE user_id = 'unlucky'"))?.status).toBe('failed');
-    expect(await plan('unlucky')).toBe('free');
-  });
-});
-
-describe('frontend success alone never activates Premium', () => {
-  it('keeps the user on Free when PayMongo reports the session unpaid', async () => {
-    const { user, paymentId } = await startCheckout();
-    // The browser lands on the success URL and calls verify — but no payment exists at PayMongo.
-    const verify = await call(verifyRoute, { as: user, body: { paymentId } });
-    expect(verify.data.status).toBe('pending');
+describe('approval in the browser alone never activates Premium', () => {
+  it('keeps the user on Free while PayPal shows no payment', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user, { paid: false });
+    const response = await activate(user, sub.id);
+    expect(response.status).toBe(200);
+    expect(response.data.status).toBe('pending');
     expect(await plan(user)).toBe('free');
     expect(await subscription(user)).toBeNull();
     expect((await call(createProject, { as: user, body: project })).status).toBe(200);
   });
 
-  it('does not let one user verify or claim another user’s payment', async () => {
-    const victim = await startCheckout();
-    pay(victim.sessionId);
-    await createUser('thief');
-    expect((await call(verifyRoute, { as: 'thief', body: { paymentId: victim.paymentId } })).status).toBe(404);
-    expect(await plan('thief')).toBe('free');
+  it('grants nothing for made-up, malformed or unauthenticated activations', async () => {
+    const user = await buyer();
+    expect((await activate(user, 'I-DOESNOTEXIST1')).status).toBe(502); // PayPal does not know it
+    expect((await activate(user, "1'; DROP TABLE subscriptions;--")).status).toBe(422);
+    expect((await activate(null, paypalSubscription(user).id)).status).toBe(401);
+    expect(await plan(user)).toBe('free');
   });
 
-  it('activates through the return-URL check when the webhook is delayed, after asking PayMongo', async () => {
-    const { user, paymentId, sessionId } = await startCheckout();
-    pay(sessionId);
-    const verify = await call(verifyRoute, { as: user, body: { paymentId } });
-    expect(verify.data.status).toBe('paid');
+  it('does not let one user claim another user’s PayPal subscription', async () => {
+    const victim = await buyer();
+    const thief = await buyer();
+    const sub = paypalSubscription(victim);
+    expect((await activate(thief, sub.id)).status).toBe(409);
+    expect(await plan(thief)).toBe('free');
+    expect((await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'payment.rejected' AND target_id = ?", sub.id))?.metadata).toContain('user_mismatch');
+  });
+
+  it('activates through the browser call when the webhook is delayed, after asking PayPal', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const response = await activate(user, sub.id);
+    expect(response.data.status).toBe('active');
     expect(await plan(user)).toBe('premium');
+    expect((await subscription(user))?.provider_subscription_id).toBe(sub.id);
+  });
+
+  it('fails cleanly when PayPal is unavailable', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    outbound.paypalDown = true;
+    expect((await activate(user, sub.id)).status).toBe(502);
+    expect(await plan(user)).toBe('free');
   });
 });
 
 describe('webhook authenticity', () => {
-  it('rejects unsigned, wrongly signed, tampered and stale deliveries', async () => {
-    const { user, sessionId } = await startCheckout();
-    pay(sessionId);
-    const resource = sessionResource(outbound.sessions.get(sessionId)!);
-    const event = { id: 'evt_forged', type: 'checkout_session.payment.paid', resource };
+  it('rejects forged, unsigned and tampered deliveries', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const event = { id: 'WH-forged', type: 'PAYMENT.SALE.COMPLETED', resource: sale(sub) };
 
-    const unsigned = new Request('http://localhost:3000/api/webhooks/paymongo', { method: 'POST', body: JSON.stringify({ data: { id: 'evt_forged', attributes: { type: event.type, livemode: false, data: resource } } }) });
-    expect((await webhook(unsigned)).status).toBe(401);
-    expect((await webhook(webhookRequest(event, { secret: 'whsk_attacker' }))).status).toBe(401);
-    expect((await webhook(webhookRequest(event, { tamper: true }))).status).toBe(401);
-    expect((await webhook(webhookRequest(event, { timestamp: Math.floor(Date.now() / 1000) - 3600 }))).status).toBe(401);
+    expect((await webhook(paypalWebhook(event, { signed: false }))).status).toBe(401);
+    expect((await webhook(paypalWebhook(event, { headers: false }))).status).toBe(401);
+    expect((await webhook(paypalWebhook(event, { tamper: true }))).status).toBe(401);
 
     expect(await plan(user)).toBe('free');
-    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'webhook.signature_invalid'")).toBe(4);
+    expect(await paidCount(user)).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'webhook.signature_invalid'")).toBe(3);
   });
 
-  it('ignores a validly signed event that claims a payment PayMongo does not confirm', async () => {
-    const { user, sessionId } = await startCheckout();
-    // Signed with the real secret, but the session is NOT paid according to the API.
-    const forged = { ...sessionResource({ ...outbound.sessions.get(sessionId)!, paid: true }) };
-    expect((await webhook(webhookRequest({ id: 'evt_lying', type: 'checkout_session.payment.paid', resource: forged }))).status).toBe(200);
-    expect(await plan(user)).toBe('free');
+  it('asks for a retry instead of dropping the event when PayPal cannot verify it', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    outbound.paypalDown = true;
+    expect((await webhook(saleEvent('WH-outage', sale(sub)))).status).toBe(503);
+    outbound.paypalDown = false;
+    expect((await webhook(saleEvent('WH-outage', sale(sub)))).status).toBe(200);
+    expect(await plan(user)).toBe('premium');
   });
 
-  it('ignores live-mode events on a test-mode deployment', async () => {
-    const { user, sessionId } = await startCheckout();
-    pay(sessionId);
-    const response = await webhook(webhookRequest({ id: 'evt_live', type: 'checkout_session.payment.paid', resource: sessionResource(outbound.sessions.get(sessionId)!), livemode: true }));
-    expect(response.status).toBe(200);
+  it('ignores a genuine event when PayPal’s API does not confirm a payment', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user, { paid: false });
+    expect((await webhook(subscriptionEvent('WH-activated-unpaid', 'ACTIVATED', sub))).status).toBe(200);
+    // A sale notification PayPal's own subscription record does not back up is retried, never applied.
+    expect((await webhook(saleEvent('WH-sale-unbacked', sale(sub)))).status).toBe(500);
     expect(await plan(user)).toBe('free');
+    expect(await paidCount(user)).toBe(0);
   });
 });
 
 describe('successful payment', () => {
   it('activates Premium, records fee and net, audits and emails the customer', async () => {
-    const { user, paymentId, sessionId } = await startCheckout('monthly');
-    pay(sessionId);
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const charge = sale(sub);
     const before = Date.now();
-    expect((await webhook(paidEvent('evt_ok_1', sessionId))).status).toBe(200);
+    expect((await webhook(saleEvent('WH-ok-1', charge))).status).toBe(200);
 
-    const sub = await subscription(user);
-    expect(sub).toMatchObject({ status: 'active', interval: 'monthly', price_amount: 39_900 });
-    const days = (sub!.current_period_end - before) / DAY;
-    expect(days).toBeGreaterThan(27.9);
-    expect(days).toBeLessThan(31.1);
+    const row = await subscription(user);
+    expect(row).toMatchObject({ status: 'active', interval: 'monthly', price_amount: 39_900, provider_subscription_id: sub.id, cancel_at_period_end: 0 });
+    const days = (row!.current_period_end - before) / DAY;
+    expect(days).toBeGreaterThan(29.9 + GRACE_DAYS);
+    expect(days).toBeLessThan(30.1 + GRACE_DAYS);
 
-    expect(await one('SELECT status, fee, net_amount, provider_payment_id, payment_method FROM payments WHERE id = ?', paymentId)).toEqual({ status: 'paid', fee: 373, net_amount: 39_527, provider_payment_id: `pay_${sessionId}`, payment_method: 'gcash' });
-    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.paid' AND target_id = ?", paymentId)).toBe(1);
+    expect(await one('SELECT status, amount, fee, net_amount, payment_method, period_end FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', amount: 39_900, fee: 1796, net_amount: 38_104, payment_method: 'paypal', period_end: row!.current_period_end });
+    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.paid' AND actor_id = ?", user)).toBe(1);
     expect(outbound.emails.map((e) => e.subject)).toEqual(['Your Tibay Premium is active']);
     expect(await plan(user)).toBe('premium');
   });
 
   it('gives an annual plan about a year', async () => {
-    const { user, sessionId } = await startCheckout('annual');
-    pay(sessionId);
-    await webhook(paidEvent('evt_ok_annual', sessionId));
-    const sub = await subscription(user);
-    const days = (sub!.current_period_end - Date.now()) / DAY;
-    expect(days).toBeGreaterThan(364);
-    expect(days).toBeLessThan(367);
-    expect(sub!.price_amount).toBe(399_000);
+    const user = await buyer();
+    const sub = paypalSubscription(user, { interval: 'annual' });
+    await webhook(saleEvent('WH-ok-annual', sale(sub)));
+    const row = await subscription(user);
+    const days = (row!.current_period_end - Date.now()) / DAY;
+    expect(days).toBeGreaterThan(364 + GRACE_DAYS);
+    expect(days).toBeLessThan(366 + GRACE_DAYS);
+    expect(row).toMatchObject({ interval: 'annual', price_amount: 399_000 });
   });
 });
 
 describe('duplicate and replayed payments', () => {
-  it('applies a payment exactly once across webhook retries, replays and the return-URL race', async () => {
-    const { user, paymentId, sessionId } = await startCheckout();
-    pay(sessionId);
+  it('applies a payment exactly once across webhook retries, replays and the browser race', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const charge = sale(sub);
 
-    // Same event delivered three times concurrently, plus the browser verifying at the same moment.
-    const results = await Promise.all([webhook(paidEvent('evt_dup', sessionId)), webhook(paidEvent('evt_dup', sessionId)), webhook(paidEvent('evt_dup', sessionId)), call(verifyRoute, { as: user, body: { paymentId } })]);
+    // Same event delivered three times concurrently, plus the browser activating at the same moment.
+    const results = await Promise.all([webhook(saleEvent('WH-dup', charge)), webhook(saleEvent('WH-dup', charge)), webhook(saleEvent('WH-dup', charge)), activate(user, sub.id)]);
     expect(results.slice(0, 3).every((r) => (r as Response).status === 200)).toBe(true);
     const first = await subscription(user);
 
-    // A later re-delivery under the same id, and a replay under a NEW event id for the same session.
-    await webhook(paidEvent('evt_dup', sessionId));
-    await webhook(paidEvent('evt_dup_other_id', sessionId));
-    await call(verifyRoute, { as: user, body: { paymentId } });
+    // A later re-delivery under the same id, and a replay of the same sale under a NEW event id.
+    await webhook(saleEvent('WH-dup', charge));
+    await webhook(saleEvent('WH-dup-other-id', charge));
+    await activate(user, sub.id);
 
     const after = await subscription(user);
     expect(after!.current_period_end).toBe(first!.current_period_end); // not extended twice
-    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.paid' AND target_id = ?", paymentId)).toBe(1);
-    expect(await count("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND status = 'paid'", user)).toBe(1);
+    expect(await paidCount(user)).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.paid' AND actor_id = ?", user)).toBe(1);
     expect(outbound.emails).toHaveLength(1);
-  });
-
-  it('cannot reuse one PayMongo payment to pay for a second checkout', async () => {
-    const first = await startCheckout();
-    pay(first.sessionId, { paymentId: 'pay_shared' });
-    await webhook(paidEvent('evt_shared_1', first.sessionId));
-
-    const second = await startCheckout();
-    pay(second.sessionId, { paymentId: 'pay_shared' }); // same provider payment id presented again
-    await webhook(paidEvent('evt_shared_2', second.sessionId));
-
-    expect(await plan(first.user)).toBe('premium');
-    expect(await plan(second.user)).toBe('free');
-    expect((await one<{ status: string }>('SELECT status FROM payments WHERE id = ?', second.paymentId))?.status).toBe('pending');
   });
 });
 
 describe('payment integrity checks', () => {
-  it('rejects a payment whose amount differs from the price the server set', async () => {
-    const { user, paymentId, sessionId } = await startCheckout('annual');
-    pay(sessionId, { amount: 100 }); // paid ₱1 for an annual plan
-    await webhook(paidEvent('evt_underpaid', sessionId));
+  it('ignores subscriptions to plans that are not Tibay’s', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user, { plan_id: 'P-SOMEOTHERPRODUCT' });
+    expect((await webhook(saleEvent('WH-foreign-plan', sale(sub)))).status).toBe(200);
+    expect((await activate(user, sub.id)).status).toBe(409);
     expect(await plan(user)).toBe('free');
-    expect((await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'payment.rejected' AND target_id = ?", paymentId))?.metadata).toContain('amount_mismatch');
+    expect(await paidCount(user)).toBe(0);
   });
 
-  it('rejects a session from the other PayMongo environment', async () => {
-    const { user, sessionId } = await startCheckout();
-    pay(sessionId, { livemode: true });
-    await call(verifyRoute, { as: user, body: { paymentId: (await one<{ id: string }>('SELECT id FROM payments WHERE checkout_session_id = ?', sessionId))!.id } });
+  it('rejects a payment in another currency', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    sub.billing_info!.last_payment!.amount!.currency_code = 'USD';
+    await webhook(saleEvent('WH-usd', sale(sub, { amount: { total: '399.00', currency: 'USD' } })));
     expect(await plan(user)).toBe('free');
+    expect((await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'payment.rejected' AND target_id = ?", sub.id))?.metadata).toContain('currency_mismatch');
   });
 
-  it('ignores paid events for sessions this application never created', async () => {
-    outbound.sessions.set('cs_foreign', { id: 'cs_foreign', amount: 39_900, paid: true });
-    expect((await webhook(paidEvent('evt_foreign', 'cs_foreign'))).status).toBe(200);
-    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.unknown_session'")).toBe(1);
+  it('ignores subscriptions created for accounts that do not exist', async () => {
+    const sub = paypalSubscription('ghost-user');
+    expect((await webhook(saleEvent('WH-ghost', sale(sub)))).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id = 'ghost-user'")).toBe(0);
   });
 });
 
-describe('renewal, expiry and downgrade', () => {
-  it('stacks an early renewal onto the remaining time', async () => {
-    const first = await startCheckout('monthly');
-    pay(first.sessionId);
-    await webhook(paidEvent('evt_renew_1', first.sessionId));
-    const before = await subscription(first.user);
+describe('renewal, cancellation, expiry and downgrade', () => {
+  it('extends the period on each renewal charge and records every payment', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await webhook(saleEvent('WH-renew-1', sale(sub)));
+    const before = await subscription(user);
 
-    const renewal = await call(checkoutRoute, { as: first.user, body: { interval: 'monthly' } });
-    const renewalSession = (await one<{ checkout_session_id: string }>('SELECT checkout_session_id FROM payments WHERE id = ?', renewal.data.paymentId))!.checkout_session_id;
-    pay(renewalSession);
-    await webhook(paidEvent('evt_renew_2', renewalSession));
+    // A month later PayPal charges again and moves its next billing date forward.
+    sub.billing_info!.next_billing_time = new Date(Date.now() + 60 * DAY).toISOString();
+    await webhook(saleEvent('WH-renew-2', sale(sub)));
 
-    const after = await subscription(first.user);
+    const after = await subscription(user);
     const added = (after!.current_period_end - before!.current_period_end) / DAY;
-    expect(added).toBeGreaterThan(27.9);
-    expect(added).toBeLessThan(31.1);
+    expect(added).toBeGreaterThan(29.9);
+    expect(added).toBeLessThan(30.1);
     expect(after!.current_period_start).toBe(before!.current_period_start);
+    expect(await paidCount(user)).toBe(2);
+    expect(outbound.emails.filter((e) => e.subject === 'Your Tibay Premium is active')).toHaveLength(1); // welcome email only once
   });
 
-  it('starts a fresh period when renewing after expiry (no back-dated time)', async () => {
-    const { user, sessionId } = await startCheckout();
-    await setSubscription(user, { status: 'expired', endsInDays: -40 });
-    pay(sessionId);
-    await webhook(paidEvent('evt_after_expiry', sessionId));
-    const sub = await subscription(user);
-    expect(sub!.status).toBe('active');
-    expect((sub!.current_period_end - Date.now()) / DAY).toBeGreaterThan(27.9);
-    expect(sub!.current_period_start).toBeGreaterThan(Date.now() - 60_000);
+  it('adds no time when a renewal charge fails, and records the failure', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await webhook(saleEvent('WH-before-failure', sale(sub)));
+    const before = await subscription(user);
+
+    sub.billing_info!.failed_payments_count = 1;
+    sub.billing_info!.last_failed_payment = { amount: { currency_code: 'PHP', value: '399.00' }, time: new Date().toISOString(), reason_code: 'PAYMENT_DENIED' };
+    expect((await webhook(subscriptionEvent('WH-failed', 'PAYMENT.FAILED', sub))).status).toBe(200);
+
+    expect((await subscription(user))!.current_period_end).toBe(before!.current_period_end);
+    expect(await one("SELECT status, amount, failure_reason FROM payments WHERE user_id = ? AND status = 'failed'", user)).toEqual({ status: 'failed', amount: 39_900, failure_reason: 'PAYMENT_DENIED' });
+  });
+
+  it('restores Premium when PayPal’s retry succeeds after the account lapsed', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await webhook(saleEvent('WH-lapse-1', sale(sub)));
+    await env.DB.prepare("UPDATE subscriptions SET status = 'expired', current_period_end = ? WHERE user_id = ?").bind(Date.now() - 5 * DAY, user).run();
+    expect(await plan(user)).toBe('free');
+
+    await webhook(saleEvent('WH-lapse-2', sale(sub)));
+    const row = await subscription(user);
+    expect(row!.status).toBe('active');
+    expect(row!.current_period_start).toBeGreaterThan(Date.now() - 60_000); // fresh period, no back-dated time
+    expect(await plan(user)).toBe('premium');
+  });
+
+  it('cancels at PayPal from the site and keeps Premium until the paid period ends', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await webhook(saleEvent('WH-to-cancel', sale(sub)));
+
+    // If PayPal cannot be reached the member is told, and nothing is marked as cancelled.
+    outbound.paypalDown = true;
+    expect((await call(cancelRoute, { as: user, body: { cancel: true } })).status).toBe(502);
+    expect((await subscription(user))?.provider_subscription_id).toBe(sub.id);
+    outbound.paypalDown = false;
+
+    expect((await call(cancelRoute, { as: user, body: { cancel: true } })).status).toBe(200);
+    expect(outbound.paypalCancelled).toEqual([sub.id]);
+    expect(await subscription(user)).toMatchObject({ status: 'active', cancel_at_period_end: 1, provider_subscription_id: null });
+    expect(await plan(user)).toBe('premium');
+
+    // PayPal's own CANCELLED notification afterwards changes nothing.
+    expect((await webhook(subscriptionEvent('WH-cancel-echo', 'CANCELLED', sub))).status).toBe(200);
+    expect(await plan(user)).toBe('premium');
+  });
+
+  it('follows a cancellation made in the member’s PayPal account', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await webhook(saleEvent('WH-paypal-side', sale(sub)));
+    sub.status = 'CANCELLED';
+    await webhook(subscriptionEvent('WH-paypal-side-cancel', 'CANCELLED', sub));
+    expect(await subscription(user)).toMatchObject({ status: 'active', cancel_at_period_end: 1, provider_subscription_id: null });
+    expect(await plan(user)).toBe('premium');
   });
 
   it('downgrades automatically at period end, emails the owner and keeps their content', async () => {
@@ -267,19 +313,23 @@ describe('renewal, expiry and downgrade', () => {
     expect((await call(createProject, { as: 'lapser', body: project })).status).toBe(402);
   });
 
-  it('sends one renewal reminder, and none after cancellation', async () => {
-    await createUser('soon');
+  it('reminds only members whose period will not renew by itself, once', async () => {
+    await createUser('soon'); // complimentary period, no PayPal subscription behind it
     await createUser('quitter');
+    await createUser('auto');
     await setSubscription('soon', { endsInDays: 3 });
     await setSubscription('quitter', { endsInDays: 3 });
+    await setSubscription('auto', { endsInDays: 3 });
+    await env.DB.prepare("UPDATE subscriptions SET provider_subscription_id = 'I-AUTORENEWS01' WHERE user_id = 'auto'").run();
     expect((await call(cancelRoute, { as: 'quitter', body: { cancel: true } })).status).toBe(200);
+    expect(outbound.paypalCancelled).toEqual([]); // nothing at PayPal to cancel for a complimentary period
 
     await runSubscriptionMaintenance();
     await runSubscriptionMaintenance();
     const reminders = outbound.emails.filter((e) => e.subject === 'Your Tibay Premium ends soon');
     expect(reminders.filter((e) => e.to[0] === 'soon@tibay.test')).toHaveLength(1);
     expect(reminders.filter((e) => e.to[0] === 'quitter@tibay.test')).toHaveLength(0);
-    // Cancelling keeps access until the paid period ends.
+    expect(reminders.filter((e) => e.to[0] === 'auto@tibay.test')).toHaveLength(0);
     expect(await plan('quitter')).toBe('premium');
     expect((await subscription('quitter'))?.cancel_at_period_end).toBe(1);
   });
@@ -288,45 +338,40 @@ describe('renewal, expiry and downgrade', () => {
     await createUser('nobody-sub');
     expect((await call(cancelRoute, { as: 'nobody-sub', body: { cancel: true } })).status).toBe(409);
   });
-
-  it('closes abandoned checkouts but still honours a late payment', async () => {
-    const { user, paymentId, sessionId } = await startCheckout();
-    await env.DB.prepare('UPDATE payments SET created_at = ? WHERE id = ?').bind(Date.now() - 2 * DAY, paymentId).run();
-    await runSubscriptionMaintenance();
-    expect((await one<{ status: string }>('SELECT status FROM payments WHERE id = ?', paymentId))?.status).toBe('expired');
-    pay(sessionId);
-    await webhook(paidEvent('evt_late', sessionId));
-    expect(await plan(user)).toBe('premium');
-  });
 });
 
-describe('failed payments and refunds', () => {
-  it('records a failed attempt without granting anything, and still accepts a later success', async () => {
-    const { user, paymentId, sessionId } = await startCheckout();
-    const failed = { id: 'pay_failed_1', attributes: { amount: 39_900, currency: 'PHP', status: 'failed', metadata: { payment_id: paymentId }, last_payment_error: { message: 'Insufficient funds' } } };
-    expect((await webhook(webhookRequest({ id: 'evt_failed', type: 'payment.failed', resource: failed }))).status).toBe(200);
-    expect(await one('SELECT status, failure_reason FROM payments WHERE id = ?', paymentId)).toEqual({ status: 'failed', failure_reason: 'Insufficient funds' });
-    expect(await plan(user)).toBe('free');
-
-    pay(sessionId);
-    await webhook(paidEvent('evt_retry_ok', sessionId));
+describe('refunds', () => {
+  it('revokes Premium on a full refund, stops future charges and records the amount once', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const charge = sale(sub);
+    await webhook(saleEvent('WH-to-refund', charge));
     expect(await plan(user)).toBe('premium');
+
+    const refund = { id: 'REFUND1', sale_id: charge.id, amount: { total: '399.00', currency: 'PHP' } };
+    await webhook(paypalWebhook({ id: 'WH-refund', type: 'PAYMENT.SALE.REFUNDED', resource: refund }));
+    await webhook(paypalWebhook({ id: 'WH-refund', type: 'PAYMENT.SALE.REFUNDED', resource: refund })); // redelivery
+
+    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'refunded', refunded_amount: 39_900 });
+    expect(await subscription(user)).toMatchObject({ status: 'revoked', provider_subscription_id: null });
+    expect(outbound.paypalCancelled).toEqual([sub.id]);
+    expect(await plan(user)).toBe('free');
+    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.refunded' AND actor_id = ?", user)).toBe(1);
+
+    // PayPal's cancellation notice that follows must not bring Premium back.
+    await webhook(subscriptionEvent('WH-refund-cancel-echo', 'CANCELLED', sub));
+    expect(await plan(user)).toBe('free');
   });
 
-  it('revokes Premium on a full refund and records the amount once', async () => {
-    const { user, paymentId, sessionId } = await startCheckout();
-    pay(sessionId);
-    await webhook(paidEvent('evt_to_refund', sessionId));
+  it('keeps Premium on a partial refund', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const charge = sale(sub);
+    await webhook(saleEvent('WH-partial', charge));
+    await webhook(paypalWebhook({ id: 'WH-partial-refund', type: 'PAYMENT.SALE.REFUNDED', resource: { id: 'REFUND2', sale_id: charge.id, amount: { total: '-100.00', currency: 'PHP' } } }));
+    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', refunded_amount: 10_000 });
     expect(await plan(user)).toBe('premium');
-
-    const refunded = { id: `pay_${sessionId}`, attributes: { amount: 39_900, currency: 'PHP', status: 'refunded', refunds: [{ attributes: { amount: 39_900, status: 'succeeded' } }] } };
-    await webhook(webhookRequest({ id: 'evt_refund', type: 'payment.refunded', resource: refunded }));
-    await webhook(webhookRequest({ id: 'evt_refund_again', type: 'payment.refunded', resource: refunded }));
-
-    expect(await one('SELECT status, refunded_amount FROM payments WHERE id = ?', paymentId)).toEqual({ status: 'refunded', refunded_amount: 39_900 });
-    expect((await subscription(user))?.status).toBe('revoked');
-    expect(await plan(user)).toBe('free');
-    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.refunded' AND target_id = ?", paymentId)).toBe(1);
+    expect(outbound.paypalCancelled).toEqual([]);
   });
 });
 

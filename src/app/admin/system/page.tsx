@@ -6,7 +6,7 @@ import { getSystemHealth } from '@/server/admin/queries';
 import { ALERT_LABELS, alertChannels, listAlerts } from '@/server/alerts';
 import { requireAdmin } from '@/server/auth';
 import { getEnv } from '@/server/db';
-import { isLiveKey, isMockMode } from '@/server/paymongo';
+import { getPaypalConfig } from '@/server/paypal';
 
 export const metadata = { title: 'System' };
 
@@ -20,7 +20,7 @@ const isRecent = (timestamp: number, hours: number) => Date.now() - timestamp < 
 
 const providers = [
   { name: 'Cloudflare dashboard', detail: 'Workers requests, D1 reads/writes, R2 storage and operations', href: 'https://dash.cloudflare.com/' },
-  { name: 'PayMongo dashboard', detail: 'Payments, refunds, payouts and webhooks', href: 'https://dashboard.paymongo.com/' },
+  { name: 'PayPal dashboard', detail: 'Payments, refunds, subscriptions and plans', href: 'https://www.paypal.com/billing/subscriptions' },
   { name: 'Resend dashboard', detail: 'Email delivery, bounces and daily quota', href: 'https://resend.com/emails' },
   { name: 'Turnstile analytics', detail: 'Challenge solve rates', href: 'https://dash.cloudflare.com/?to=/:account/turnstile' },
 ];
@@ -46,6 +46,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
 export default async function AdminSystemPage() {
   await requireAdmin();
   const env = getEnv();
+  const paypal = getPaypalConfig();
   const [{ dbLatencyMs, counts }, problems] = await Promise.all([getSystemHealth(), listAlerts()]);
   const channels = alertChannels();
   const recent = problems.filter((p) => p.kind !== 'test' && isRecent(p.lastSeenAt, 24 * 7));
@@ -53,8 +54,8 @@ export default async function AdminSystemPage() {
   const checks = [
     { label: 'Database (D1)', ok: true, detail: `Responded in ${dbLatencyMs} ms` },
     { label: 'Environment', ok: true, detail: env.APP_ENV },
-    { label: 'PayMongo', ok: !isMockMode(), detail: isMockMode() ? 'Not configured — local simulator in use' : isLiveKey() ? 'LIVE keys' : 'Test keys' },
-    { label: 'Webhook secret', ok: !!env.PAYMONGO_WEBHOOK_SECRET, detail: env.PAYMONGO_WEBHOOK_SECRET ? `Last event: ${when(counts.lastWebhook)}` : 'Missing' },
+    { label: 'PayPal', ok: !!paypal, detail: !paypal ? 'Not configured — the Subscribe button is hidden' : paypal.live ? 'LIVE credentials' : 'Sandbox credentials' },
+    { label: 'PayPal webhook', ok: !!paypal, detail: paypal ? `Last event: ${when(counts.lastWebhook)}` : 'Missing' },
     { label: 'Email (Resend)', ok: !!env.RESEND_API_KEY, detail: env.RESEND_API_KEY ? 'Configured' : 'Not configured — emails are only logged' },
     { label: 'Daily maintenance', ok: !!counts.lastMaintenance && isRecent(n('lastMaintenance'), 36), detail: `Last run: ${when(counts.lastMaintenance)}` },
   ];

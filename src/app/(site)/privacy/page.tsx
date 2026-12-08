@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <li><strong>Account data:</strong> name, email address and a securely hashed password. If you sign in with Google or Facebook, we receive your name, email address and profile picture from that provider instead of a password.</li>
         <li><strong>Profile data you choose to publish:</strong> business name, profession, location, description, services, contact number, social links, photos and projects.</li>
         <li><strong>Quotation data:</strong> the client names, contact details and line items you enter when creating quotations. You are responsible for having a lawful basis to record your clients’ details.</li>
-        <li><strong>Payment data:</strong> subscription payments are processed by PayMongo. We receive the payment status, amount and reference numbers. We never receive or store card numbers or e-wallet credentials.</li>
+        <li><strong>Payment data:</strong> subscription payments are processed by PayPal. We receive the payment status, amount and reference numbers. We never receive or store card numbers or PayPal credentials.</li>
         <li><strong>Technical data:</strong> IP address and browser information, used for security, rate limiting and fraud prevention.</li>
       </ul>
       <h2>How we use it</h2>
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <h2>Shared quotation links</h2>
       <p>A professional may share a quotation through a private link. Anyone who has the link can view that quotation until the professional turns the link off or deletes the quotation. These pages are not indexed by search engines.</p>
       <h2>Service providers</h2>
-      <p>We share data only with processors that help us run Tibay: Cloudflare (hosting, database, storage and bot protection), PayMongo (payments), Resend (email delivery) and, if you choose social sign-in, Google or Meta (authentication). Some of these process data outside the Philippines under appropriate safeguards.</p>
+      <p>We share data only with processors that help us run Tibay: Cloudflare (hosting, database, storage and bot protection), PayPal (payments), Resend (email delivery) and, if you choose social sign-in, Google or Meta (authentication). Some of these process data outside the Philippines under appropriate safeguards.</p>
       <h2>Retention</h2>
       <p>We keep account and profile data while your account is active. When you delete your account, your profile, projects, photos and quotations are removed. Payment and audit records are retained as required by tax and accounting laws.</p>
       <h2>Your rights</h2>

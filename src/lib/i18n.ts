@@ -84,7 +84,7 @@ const en = {
     perMonth: '/ month',
     getPremium: 'Get Premium',
     popular: 'Most popular',
-    payNote: 'Pay with GCash, Maya or card. No auto-charge.',
+    payNote: 'Pay with PayPal. Renews automatically — cancel any time.',
   },
 };
 
@@ -166,7 +166,7 @@ const fil: Dictionary = {
     perMonth: '/ buwan',
     getPremium: 'Kunin ang Premium',
     popular: 'Pinakasikat',
-    payNote: 'Bayad gamit ang GCash, Maya o card. Walang kusang singil.',
+    payNote: 'Bayad gamit ang PayPal. Kusang nagre-renew — puwedeng kanselahin kahit kailan.',
   },
 };
 

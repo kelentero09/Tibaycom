@@ -61,13 +61,13 @@ Primary key `(user_id, period, kind)`; `period` is `YYYY-MM` in Asia/Manila; `ki
 ## Billing
 
 ### `subscriptions` — at most one row per user
-`user_id` (unique), `interval` (`monthly` \| `annual`), `status` (`active` \| `expired` \| `revoked`), `price_amount` (what was paid for the current period; 0 for complimentary grants — the basis for MRR/ARR), `current_period_start`, `current_period_end`, `cancel_at_period_end`, `reminder_sent_at`. Index `(status, current_period_end)`.
+`user_id` (unique), `interval` (`monthly` \| `annual`), `status` (`active` \| `expired` \| `revoked`), `price_amount` (what was paid for the current period; 0 for complimentary grants — the basis for MRR/ARR), `current_period_start`, `current_period_end`, `cancel_at_period_end`, `reminder_sent_at`, `provider_subscription_id` (unique, nullable — the PayPal subscription id `I-…` while it renews automatically; `NULL` after cancellation and for complimentary grants; added in migration `0005_paypal_subscriptions.sql`). For a PayPal-backed row `current_period_end` is PayPal's next billing time plus 3 days of grace. Index `(status, current_period_end)`.
 
-### `payments` — one row per checkout attempt
-`user_id` (**nullable, `ON DELETE SET NULL`** — payment records are retained for accounting after an account is deleted, detached from the person), `interval`, `status` (`pending` \| `paid` \| `failed` \| `expired` \| `refunded`), `amount` (fixed by the server at checkout), `fee`, `net_amount`, `refunded_amount`, `checkout_session_id` (unique), `provider_payment_id` (unique — a PayMongo payment can be applied only once), `payment_method`, `livemode`, `period_start`, `period_end`, `paid_at`, `failure_reason`. Indexes `(user_id, created_at)`, `(status, paid_at)`.
+### `payments` — one row per PayPal charge (and per failed renewal)
+`user_id` (**nullable, `ON DELETE SET NULL`** — payment records are retained for accounting after an account is deleted, detached from the person), `interval`, `status` (`pending` \| `paid` \| `failed` \| `expired` \| `refunded`), `amount` (what PayPal reports was charged), `fee`, `net_amount`, `refunded_amount`, `checkout_session_id` (unique; unused legacy column from the previous payment provider), `provider_payment_id` (unique — the PayPal sale id, so a charge can be recorded only once), `payment_method` (`paypal`), `livemode`, `period_start`, `period_end`, `paid_at`, `failure_reason`. Indexes `(user_id, created_at)`, `(status, paid_at)`.
 
 ### `webhook_events`
-`id` = PayMongo event id (primary key), `type`, `received_at`. Processed-event ledger for replay protection; pruned after 60 days.
+`id` = PayPal event id (primary key), `type`, `received_at`. Processed-event ledger for replay protection; pruned after 60 days.
 
 ## Moderation, audit, settings
 

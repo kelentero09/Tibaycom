@@ -24,25 +24,25 @@ node scripts/smoke-admin.mjs
 node scripts/smoke.mjs
 ```
 
-The browser and smoke tests run on their **own** database folder and their own secrets file with no PayMongo, Resend or Google keys. They never touch your dev data in `.wrangler/state` and never call a real provider, whatever is in your `.dev.vars`. (`pnpm db:seed`, by contrast, replaces your dev database.)
+The browser and smoke tests run on their **own** database folder and their own secrets file with no PayPal, Resend or Google keys (so the Subscribe button is hidden there and paid features are checked with the seeded Premium account). They never touch your dev data in `.wrangler/state` and never call a real provider, whatever is in your `.dev.vars`. (`pnpm db:seed`, by contrast, replaces your dev database.)
 
 ## How the integration tests work
 
 `tests/integration/harness.ts` starts Miniflare's D1 and R2 (no persistence), applies every file in `migrations/`, and installs that environment for the server modules. Route handlers are imported and called directly with real `Request` objects. Only two things are faked:
 
 - **The session lookup** (`@/server/auth`): the user named by an `x-test-user` header is loaded from the real `user` table. Authorisation, ownership checks, rate limits and all SQL are the production code.
-- **Outbound HTTP** (PayMongo, Turnstile, Resend): a `fetch` stub that records requests and plays PayMongo's part, including whether a checkout session is paid.
+- **Outbound HTTP** (PayPal, Turnstile, Resend, the alert chat webhook): a `fetch` stub that records requests and plays PayPal's part — the OAuth token endpoint (only for the right client id and secret), subscription lookup, subscription cancel, and verify-webhook-signature (succeeds only for our webhook id and an untampered, signed delivery). Tests register what "PayPal knows" with `paypalSubscription()` and build deliveries with `paypalWebhook()`; `outbound.paypalDown` simulates an outage.
 
-This means the SQL-level guarantees (atomic limits, the payment transaction) are exercised against a real SQLite engine, including under `Promise.all` concurrency.
+This means the SQL-level guarantees (atomic limits, idempotent subscription sync, the unique sale id) are exercised against a real SQLite engine, including under `Promise.all` concurrency.
 
 ## Coverage by requirement
 
 ### Unauthorized access
 - Every protected endpoint returns 401 without a session; cross-site and Origin-less writes return 403 even with a session; banned users are rejected (integration, e2e, smoke).
 - Admin endpoints return 403 for normal users **and** for admins without 2FA; admin pages redirect (integration, e2e, admin smoke).
-- IDOR: a second user cannot edit, delete, duplicate or view another user's project, photo or quotation, and cannot verify another user's payment — all 404 (integration, smoke).
+- IDOR: a second user cannot edit, delete, duplicate or view another user's project, photo or quotation — all 404 — and cannot claim another user's PayPal subscription (409, audited as `user_mismatch`) (integration, smoke).
 - Mass-assignment: extra fields such as `userId`, `status`, `username` in a profile update are ignored (integration).
-- Cron endpoint is 404 without the shared secret; the payment simulator is 404 when a PayMongo key exists (integration).
+- Cron endpoint is 404 without the shared secret (integration, e2e, smoke); an unsigned PayPal webhook is refused (e2e, smoke).
 
 ### Subscription bypass
 - 8 parallel project creations on Free → exactly 2 succeed; same for monthly quotations; 6 parallel uploads into one project → exactly 2 land, and rejected uploads leave nothing in storage (integration).
@@ -51,28 +51,30 @@ This means the SQL-level guarantees (atomic limits, the payment transaction) are
 - Deleting a quotation does not refund quota; duplicating consumes quota (integration).
 - Premium-only cover photo and quotation history return 402 on Free (integration, smoke).
 - A subscription whose period has ended is treated as Free immediately, even while its row still says `active` (integration).
-- Visiting a "success" URL or calling verify for an unpaid session grants nothing (integration, e2e, smoke).
-- The client cannot set the price: extra `amount` fields are ignored and the server price is what is sent to PayMongo (integration).
+- Approval in the browser alone never activates Premium: activating a subscription PayPal shows no payment for leaves the user on Free (`pending`); made-up, malformed (including an SQL-injection string) and unauthenticated activations grant nothing (integration); a made-up subscription id grants nothing against the built Worker (smoke).
+- One user cannot claim another user's PayPal subscription (integration).
+- Subscriptions to plans that are not Tibay's, payments in another currency, and subscriptions created for accounts that do not exist are ignored or rejected and audited (integration).
 
 ### Duplicate payments
-- The same webhook delivered three times concurrently, plus the browser's verify call racing it, plus a later replay under a new event id → one subscription period, one `payment.paid` audit entry, one email (integration).
-- One PayMongo payment id cannot pay for two checkouts (integration).
-- Simulator replay returns `already_applied` (smoke).
+- The same `PAYMENT.SALE.COMPLETED` event delivered three times concurrently, plus the browser's activate call racing it, plus a later re-delivery and a replay of the same sale under a new event id → one subscription period, one `paid` payment row, one `payment.paid` audit entry, one email (integration).
 
-### Payment simulation and webhooks
-- Signature: unsigned, wrong secret, tampered body, stale timestamp, future timestamp, test-vs-live mismatch and malformed headers are rejected (unit + integration); invalid signatures are audited.
-- A correctly signed event claiming a payment that PayMongo's API does not confirm changes nothing (integration).
-- Underpayment (₱1 for an annual plan), wrong environment, and sessions the app never created are rejected and audited (integration).
-- Success path records fee and net, activates the right period length for monthly and annual, emails the customer (integration).
-- Failed payment recorded; a later success on the same session is still honoured (integration).
-- Full refund revokes Premium once; repeated refund events are idempotent (integration).
-- PayMongo outage during checkout creation fails cleanly (integration).
+### PayPal payments and webhooks (`tests/integration/billing.test.ts`)
+- Authenticity: forged, header-less (unsigned) and tampered deliveries are rejected with 401, change nothing and are each audited as `webhook.signature_invalid` (integration).
+- When PayPal cannot be reached to verify a delivery the webhook answers 503 (retry) instead of dropping the event; the retry then succeeds (integration).
+- A genuine event that PayPal's API does not back with a payment changes nothing; an unbacked sale notification is answered with 500 so it is retried, never applied (integration).
+- Success path activates Premium, links the PayPal subscription id, records fee and net, audits and emails the customer; the period is PayPal's next billing time plus the 3-day grace for monthly and about a year for annual (integration).
+- The browser's activate call alone activates Premium when the webhook is delayed — after asking PayPal; it fails cleanly (502, still Free) when PayPal is unavailable (integration).
+- Full refund revokes Premium, cancels the PayPal subscription and records the amount once (re-delivery is idempotent; PayPal's later `CANCELLED` notice does not bring Premium back); a partial refund keeps Premium (integration). A refund event without an amount raises an alert instead of revoking (integration, `fixes.test.ts`).
 
-### Expired subscriptions
-- Daily job marks lapsed subscriptions `expired`, emails the owner, and deletes nothing (integration).
-- One renewal reminder per period; none after the user cancels; cancelling keeps access until period end (integration).
-- Early renewal stacks onto remaining time; renewal after expiry starts a fresh period (integration).
-- Abandoned checkouts are closed after a day, yet a late payment on one is still applied (integration).
+### Renewal, cancellation and expired subscriptions
+- Each renewal charge extends the period by one interval and records its own payment; the welcome email is sent only once (integration).
+- A failed renewal (`BILLING.SUBSCRIPTION.PAYMENT.FAILED`) adds no time and is recorded as a `failed` payment with PayPal's reason (integration).
+- Premium is restored with a fresh period when PayPal's retry succeeds after the account lapsed (integration).
+- Cancelling from the site calls PayPal's cancel API and keeps Premium until the paid period ends; if PayPal is unreachable the call fails (502) and nothing is marked cancelled; PayPal's own `CANCELLED` echo changes nothing (integration).
+- A cancellation made in the member's PayPal account is followed (integration).
+- Daily job marks lapsed subscriptions `expired`, emails the owner, and deletes nothing; the account is back on Free limits (integration).
+- Ending-soon reminders go only to periods that will not renew by themselves (e.g. complimentary grants), once; none to PayPal-backed subscriptions or after the user turns the reminder off (integration).
+- Cancelling with no active subscription is refused (409) (integration).
 
 ### Malicious uploads
 - SVG with script, HTML, PHP, executables, GIF, PDF, empty and oversized files are rejected regardless of claimed type (unit + integration + smoke).
@@ -118,7 +120,8 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit + integration tests, 
 
 ## Known gaps
 
-- PayMongo itself is simulated. One real test-mode payment and webhook must be run before going live (`DEPLOYMENT.md`, step 7) — in particular to confirm the webhook signature format.
+- PayPal itself is faked (the `fetch` stub above); the real Subscribe button, PayPal's signature verification and real webhook payloads are not exercised by any automated test. A sandbox rehearsal must be run before going live (`DEPLOYMENT.md`, step 7) — in particular to confirm that the REST app's credentials can read subscriptions created through the button and that real webhook deliveries verify.
+- There is no local payment simulator: the browser and smoke suites cannot complete a purchase. They check that payment endpoints refuse unverified input and use the seeded Premium account for paid features.
 - The Playwright login relies on Cloudflare's Turnstile test widget, so e2e needs internet access.
 - Google / Facebook sign-in is configured but **not** exercised by automated tests (it needs a real Google account and consent screen). Test it by hand once the redirect URI is set.
 - No tests for email rendering beyond "was sent with the right subject and recipient".

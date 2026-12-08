@@ -96,7 +96,7 @@ test.describe('access control', () => {
     expect((await request.post('/api/admin/actions/user.ban', { data: { userId: 'x' }, headers: { origin } })).status()).toBe(401);
     expect((await request.get('/api/admin/export/users')).status()).toBe(401);
     expect((await request.post('/api/projects', { data: { title: 'x' }, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
-    expect((await request.post('/api/webhooks/paymongo', { data: { data: { id: 'evt_x' } } })).status()).toBe(401);
+    expect([401, 503]).toContain((await request.post('/api/webhooks/paypal', { data: { id: 'WH-x', event_type: 'PAYMENT.SALE.COMPLETED', resource: {} } })).status());
     expect((await request.post('/api/cron/daily')).status()).toBe(404);
   });
 
@@ -202,20 +202,17 @@ test.describe('professional workflow', () => {
     await expect(dialog.getByRole('link', { name: /Upgrade to Premium/ })).toHaveAttribute('href', '/account/subscription');
   });
 
-  test('upgrade flow activates Premium only after the (simulated) gateway confirms payment', async ({ page }) => {
+  test('subscription page never grants Premium without a payment PayPal confirms', async ({ page, baseURL }) => {
     await login(page, FREE);
     await page.goto('/account/subscription');
     await expect(page.getByText('Free', { exact: true }).first()).toBeVisible();
+    // This environment has no PayPal credentials: the Subscribe button is withheld rather than taking money the server cannot verify.
+    await expect(page.getByText('Online payment is not available right now.')).toBeVisible();
 
-    // Visiting a made-up "success" URL must not grant anything.
-    await page.goto('/account/subscription?payment=3f2b8c1e-1a2b-4c3d-9e8f-0123456789ab');
+    // A made-up PayPal subscription id sent straight to the API must not grant anything.
+    const forged = await page.request.post('/api/billing/paypal/activate', { data: { subscriptionId: 'I-FAKE12345678' }, headers: { origin: baseURL! } });
+    expect(forged.status()).toBeGreaterThanOrEqual(400);
     await page.goto('/account/subscription');
-    await expect(page.getByRole('button', { name: 'Upgrade to Premium' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Upgrade to Premium' }).click();
-    await expect(page).toHaveURL(/\/dev\/checkout\//);
-    await page.getByRole('button', { name: 'Simulate successful payment' }).click();
-    await expect(page.getByText(/Premium is active until/)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('paid').first()).toBeVisible();
+    await expect(page.getByText('Free', { exact: true }).first()).toBeVisible();
   });
 });

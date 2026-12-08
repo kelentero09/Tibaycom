@@ -5,7 +5,7 @@ vi.mock('@/server/auth', () => authMock());
 
 import { POST as adminAction } from '@/app/api/admin/actions/[action]/route';
 import { POST as sendReport } from '@/app/api/reports/route';
-import { recordRefund } from '@/server/billing';
+import { recordPaypalRefund } from '@/server/billing';
 
 beforeAll(async () => {
   await setupTestPlatform();
@@ -50,7 +50,7 @@ describe('refunds', () => {
     const end = (await one<{ current_period_end: number }>("SELECT current_period_end FROM subscriptions WHERE user_id = 'payer'"))!.current_period_end;
     await env.DB.prepare("INSERT INTO payments (id, user_id, interval, status, amount, provider_payment_id, period_end) VALUES ('pm-1', 'payer', 'monthly', 'paid', 39900, 'pay_empty', ?)").bind(end).run();
     const before = outbound.webhookCalls.length;
-    await recordRefund({ id: 'pay_empty', attributes: { amount: 39_900, currency: 'PHP', status: 'refunded', refunds: [] } } as never);
+    await recordPaypalRefund({ id: 'REFUND-EMPTY', sale_id: 'pay_empty' });
     expect(await one("SELECT status, refunded_amount FROM payments WHERE id = 'pm-1'")).toEqual({ status: 'paid', refunded_amount: 0 });
     expect(await one("SELECT status FROM subscriptions WHERE user_id = 'payer'")).toEqual({ status: 'active' });
     expect(await count("SELECT COUNT(*) AS n FROM alerts WHERE kind = 'payment_refund_unknown'")).toBe(1);

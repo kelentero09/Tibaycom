@@ -8,7 +8,7 @@
 |---|---|---|
 | Cloudflare | Free (see *Costs*) | Workers, D1, R2, Turnstile, DNS |
 | A domain on Cloudflare | — | Custom domain, HTTPS, email sender domain |
-| PayMongo | Standard merchant account | Payments (fees per transaction) |
+| PayPal | Business account (the one that owns the two billing plans) | Subscription payments (fees per transaction) |
 | Resend | Free (100 emails/day, 3,000/month at the time of writing) | Transactional email |
 
 ## 1. Create Cloudflare resources
@@ -33,9 +33,14 @@ Edit `wrangler.jsonc` → `vars` (non-secret values only):
   "PUBLIC_SITE_URL": "https://your-domain.ph",
   "SUPPORT_EMAIL": "support@your-domain.ph",
   "EMAIL_FROM": "Tibay <no-reply@your-domain.ph>",
-  "TURNSTILE_SITE_KEY": "<your real site key>"
+  "TURNSTILE_SITE_KEY": "<your real site key>",
+  "PAYPAL_ENV": "sandbox",              // "sandbox" for the rehearsal (step 7), "live" at go-live (step 8)
+  "PAYPAL_PLAN_MONTHLY": "P-…",         // plan ids from the SAME environment as PAYPAL_ENV
+  "PAYPAL_PLAN_ANNUAL": "P-…"
 }
 ```
+
+The repository's `wrangler.jsonc` currently holds `PAYPAL_ENV: "live"` and the two **live** plan ids. Live plan ids do not exist in the sandbox, so the rehearsal needs sandbox values here (see step 6).
 
 Tip: to keep local development unchanged, put production values in a Wrangler environment (`"env": { "production": { "vars": { … }, "d1_databases": [ … ], "r2_buckets": [ … ] } }`) and deploy with `--env production`.
 
@@ -46,8 +51,9 @@ pnpm exec wrangler secret put BETTER_AUTH_SECRET        # openssl rand -base64 3
 pnpm exec wrangler secret put CRON_SECRET               # openssl rand -hex 32
 pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
 pnpm exec wrangler secret put RESEND_API_KEY
-pnpm exec wrangler secret put PAYMONGO_SECRET_KEY       # sk_test_… first; sk_live_… only at go-live
-pnpm exec wrangler secret put PAYMONGO_WEBHOOK_SECRET   # from step 6
+pnpm exec wrangler secret put PAYPAL_CLIENT_ID          # from step 6 — sandbox app first; live app only at go-live
+pnpm exec wrangler secret put PAYPAL_CLIENT_SECRET      # from step 6
+pnpm exec wrangler secret put PAYPAL_WEBHOOK_ID         # from step 6
 # Optional integrations
 pnpm exec wrangler secret put GOOGLE_CLIENT_ID          # enables "Continue with Google"
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET
@@ -67,9 +73,9 @@ Administrator accounts cannot be linked to Google or Facebook and must sign in w
 
 ### Failure alerts
 
-Tibay notifies you when emails fail, checkout cannot start, payments fail or are rejected, webhooks are invalid or error, the daily job fails, or an unexpected server error occurs — at most once per hour per problem. Alerts go to `ALERT_EMAIL` (a `vars` entry; defaults to `SUPPORT_EMAIL`) and, if set, to `ALERT_WEBHOOK_URL`. Configure the webhook: it is the only channel that still works when email itself is down. Use *Send test alert* on `/admin/system` after deploying.
+Tibay notifies you when emails fail, renewal charges fail, a refund or a PayPal subscription needs manual attention, webhooks are invalid or error, the daily job fails, or an unexpected server error occurs — at most once per hour per problem. Alerts go to `ALERT_EMAIL` (a `vars` entry; defaults to `SUPPORT_EMAIL`) and, if set, to `ALERT_WEBHOOK_URL`. Configure the webhook: it is the only channel that still works when email itself is down. Use *Send test alert* on `/admin/system` after deploying.
 
-`APP_ENV=production` matters: it turns on secure cookies, disables the payment simulator and makes missing email configuration an error instead of a console log.
+`APP_ENV=production` matters: it turns on secure cookies and makes missing email configuration an error instead of a console log.
 
 ## 3. Email (Resend)
 
@@ -80,6 +86,8 @@ Add and verify your sending domain in Resend (SPF and DKIM records in Cloudflare
 ```bash
 pnpm db:migrate:remote
 ```
+
+This applies every pending migration, including `0005_paypal_subscriptions.sql` (adds `subscriptions.provider_subscription_id`), which the PayPal integration requires.
 
 Never run `pnpm db:seed` against production — the script is hard-wired to `--local` and refuses `--remote`.
 
@@ -99,34 +107,47 @@ pnpm admin:promote you@your-domain.ph --remote
 
 Sign in, open *Account settings*, enable two-factor authentication and store the backup codes. `/admin` opens only after that.
 
-## 6. PayMongo webhook
+## 6. PayPal setup
 
-Register the webhook once per environment (test and live have separate keys and separate webhooks):
+Sandbox and live are separate worlds at PayPal: each has its own REST app, credentials, webhook and billing plans. Do everything below once for **sandbox** (for the rehearsal in step 7) and again for **live** at go-live (step 8). Until all three secrets and both plan ids are set, the Subscribe button stays hidden and the subscription page shows "Online payment is not available right now".
 
-```bash
-curl -X POST https://api.paymongo.com/v1/webhooks \
-  -u "sk_test_xxx:" -H "content-type: application/json" \
-  -d '{"data":{"attributes":{"url":"https://your-domain.ph/api/webhooks/paymongo","events":["checkout_session.payment.paid","payment.failed","payment.refunded"]}}}'
-```
+1. **Create a REST app.** At [developer.paypal.com](https://developer.paypal.com) → *Apps & Credentials*, choose *Sandbox* or *Live* and create an app under the **same PayPal business account that owns the billing plans**. Copy its **Client ID** and **Secret**.
+2. **Billing plans.** Tibay needs one monthly and one annual plan, priced in **PHP**, in the same environment as the app. The two live plans already exist and are named in `wrangler.jsonc`. Sandbox plans must be created separately (in the sandbox business account) — live plan ids do not exist in the sandbox. Put the matching ids in `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` and set `PAYPAL_ENV` to `sandbox` or `live` accordingly.
+3. **Add a webhook** on that same app with the URL `https://your-domain.ph/api/webhooks/paypal`, subscribed to these events:
+   - `PAYMENT.SALE.COMPLETED`, `PAYMENT.SALE.REFUNDED`, `PAYMENT.SALE.REVERSED`
+   - `BILLING.SUBSCRIPTION.ACTIVATED`, `BILLING.SUBSCRIPTION.RE-ACTIVATED`, `BILLING.SUBSCRIPTION.UPDATED`, `BILLING.SUBSCRIPTION.CANCELLED`, `BILLING.SUBSCRIPTION.SUSPENDED`, `BILLING.SUBSCRIPTION.EXPIRED`, `BILLING.SUBSCRIPTION.PAYMENT.FAILED`
 
-The response contains `secret_key` (`whsk_…`). Store it with `wrangler secret put PAYMONGO_WEBHOOK_SECRET`.
+   Copy the **Webhook ID** PayPal shows for it.
+4. **Store the three secrets** and deploy the `vars` change:
+   ```bash
+   pnpm exec wrangler secret put PAYPAL_CLIENT_ID
+   pnpm exec wrangler secret put PAYPAL_CLIENT_SECRET
+   pnpm exec wrangler secret put PAYPAL_WEBHOOK_ID
+   pnpm deploy
+   ```
+5. **Migration.** Make sure `0005_paypal_subscriptions.sql` has been applied (`pnpm db:migrate:remote`, step 4).
+6. `/admin/system` should now show *PayPal* as "Sandbox credentials" (or "LIVE credentials") instead of "Not configured".
 
-## 7. Test-mode payment rehearsal (required before live)
+The credentials, the webhook id, the plan ids and `PAYPAL_ENV` must all belong to the same app and environment. A mismatch shows up as `webhook.signature_invalid` in `/admin/audit` (wrong `PAYPAL_WEBHOOK_ID` or `PAYPAL_ENV`) or as activations that never complete.
 
-With `sk_test_…` keys deployed:
+## 7. Sandbox payment rehearsal (required before live)
 
-1. Upgrade a test account from *Subscription* and pay with a PayMongo test card / test e-wallet.
-2. Confirm the account becomes Premium and the payment appears in `/admin/transactions` with fee and net amounts.
-3. `/admin/audit` must show `payment.paid` and **no** `webhook.signature_invalid`. If signature failures appear, the header format differs from the assumption documented in `SECURITY.md`: compare a captured `Paymongo-Signature` header with `verifyWebhookSignature()` in `src/server/paymongo.ts` and adjust before going further.
-4. Check which `payment_method_types` your PayMongo account has enabled; remove any that are not from `createCheckoutSession()` in `src/server/paymongo.ts` (a disabled method makes checkout creation fail).
-5. Refund the test payment from the PayMongo dashboard and confirm Premium is revoked and the refund appears in the admin overview.
-6. `/admin/system` should show every check as OK, including a recent *Daily maintenance* run after the first night, and *Problems and alerts* should read "All clear".
+With a **sandbox** app's secrets, sandbox plan ids and `PAYPAL_ENV=sandbox` deployed:
+
+1. Subscribe a test account from *Subscription* using a PayPal sandbox buyer account (developer.paypal.com → *Sandbox accounts*).
+2. Confirm the account becomes Premium, the page shows the next payment date, and the payment appears in `/admin/transactions` with fee and net amounts.
+3. `/admin/audit` must show `payment.paid` and **no** `webhook.signature_invalid`.
+4. **Open item to verify here** (not yet confirmed against real PayPal): that subscriptions created through the Subscribe button are readable with the REST app's credentials — which requires the plans and the app to be in the same PayPal account — and that the client id used by the Subscribe button (`PAYPAL_CLIENT_ID`) is that same REST app's client id. If the server cannot read the subscription, activation ends with "could not reach PayPal" or stays pending and `[billing] PayPal lookup failed` appears in the Worker logs.
+5. Cancel from the *Subscription* page. The subscription must show as cancelled in the sandbox PayPal account, and the Tibay account must keep Premium until the end of the paid period.
+6. Subscribe again with another test account, then refund that payment from the PayPal dashboard. Confirm Premium is revoked, the PayPal subscription is cancelled, and the refund appears in the admin overview.
+7. `/admin/system` should show every check as OK, including a recent *PayPal webhook* event, a recent *Daily maintenance* run after the first night, and *Problems and alerts* should read "All clear".
 
 ## 8. Go live **(approval)**
 
-1. Replace `PAYMONGO_SECRET_KEY` with the `sk_live_…` key.
-2. Register the webhook again with the live key (step 6) and update `PAYMONGO_WEBHOOK_SECRET`.
-3. Make one small real purchase and refund it.
+1. Repeat step 6 with a **live** REST app: replace `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID` with the live app's values (the webhook must be added again on the live app).
+2. Set `PAYPAL_ENV` to `live` and `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` to the live plan ids, then `pnpm deploy`.
+3. Check that the prices on the live PayPal plans match the prices in `/admin/settings`.
+4. Make one small real purchase, then refund it and confirm Premium is revoked.
 
 ## Costs and free-tier limits
 
@@ -170,8 +191,10 @@ Rough capacity on free tiers: a full Premium portfolio is up to 500 photos (50 p
 ## Operations
 
 - **Logs:** Workers → `tibay` → Logs (observability is enabled in `wrangler.jsonc`). Search for `[api]`, `[billing]`, `[webhook]`, `[email]`, `[maintenance]`.
-- **Changing prices or limits:** `/admin/settings` — no deploy needed.
-- **Refunds:** issue in the PayMongo dashboard; Tibay updates itself from the webhook.
+- **Changing limits:** `/admin/settings` — no deploy needed.
+- **Changing prices:** `/admin/settings` changes only the price **shown** on the site. The amount actually charged is set on the PayPal plan, so change it there too (or create new plans and update `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`).
+- **Refunds:** issue in the PayPal dashboard; Tibay updates itself from the webhook. A full refund of the current period removes Premium and cancels the PayPal subscription.
+- **Cancellations:** members cancel from *Subscription* or from their PayPal account; either way Premium lasts until the end of the paid period and cannot be resumed (they subscribe again afterwards).
 - **Manual / offline payment:** `/admin/users` → *Grant 30 days / 1 year Premium* (recorded in the audit log, counted as ₱0 in MRR).
 - **Rotating secrets:** `wrangler secret put <NAME>` again. Rotating `BETTER_AUTH_SECRET` signs everyone out and invalidates existing 2FA enrolments.
 - **CI:** `.github/workflows/ci.yml` builds and tests only. There is intentionally no automatic deploy job.

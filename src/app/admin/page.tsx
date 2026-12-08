@@ -94,7 +94,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
         <Stat label="ARR" value={formatPHP(recurring.arr)} hint="MRR × 12" />
       </StatGroup>
 
-      <StatGroup title="Collections" description="Actual payments received through PayMongo.">
+      <StatGroup title="Collections" description="Actual payments received through PayPal.">
         <Stat label="Collected this month" value={formatPHP(collections.month)} />
         <Stat label="Lifetime collected" value={formatPHP(collections.lifetime)} hint={`Net ${formatPHP(collections.lifetimeNet)}`} href="/admin/transactions?status=paid" />
         <Stat label="Collected in range" value={formatPHP(collections.range)} hint={rangeLabel} />

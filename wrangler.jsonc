@@ -25,6 +25,11 @@
     "PUBLIC_SITE_URL": "http://localhost:3000",
     "SUPPORT_EMAIL": "support@example.com",
     "EMAIL_FROM": "Tibay <no-reply@example.com>",
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    // PayPal billing plans (paypal.com/billing/plans). These two are LIVE plans: they only work with
+    // PAYPAL_ENV "live" and a live REST app's PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET / PAYPAL_WEBHOOK_ID secrets.
+    "PAYPAL_ENV": "live",
+    "PAYPAL_PLAN_MONTHLY": "P-3F067946RT163273KNMLU4GI",
+    "PAYPAL_PLAN_ANNUAL": "P-2KA0261507654461SNMLU55Y"
   }
 }

@@ -3,10 +3,10 @@ import { authMock, call, count, createProfile, createUser, env, installFetchMock
 
 vi.mock('@/server/auth', () => authMock());
 
+import { POST as activatePaypal } from '@/app/api/billing/paypal/activate/route';
 import { POST as adminAction } from '@/app/api/admin/actions/[action]/route';
 import { GET as adminExport } from '@/app/api/admin/export/[resource]/route';
 import { POST as cronDaily } from '@/app/api/cron/daily/route';
-import { POST as mockPay } from '@/app/api/dev/mock-pay/route';
 import { GET as serveImage } from '@/app/img/[...key]/route';
 import { POST as sendInquiry } from '@/app/api/inquiries/[username]/route';
 import { DELETE as deletePhoto } from '@/app/api/photos/[id]/route';
@@ -44,7 +44,7 @@ afterAll(teardownTestPlatform);
 
 describe('authentication and CSRF', () => {
   it('rejects unauthenticated requests to every protected endpoint', async () => {
-    for (const handler of [createProject, createQuotationRoute, updateProfile, uploadProfileImage, adminAction, mockPay]) {
+    for (const handler of [createProject, createQuotationRoute, updateProfile, uploadProfileImage, adminAction, activatePaypal]) {
       const response = await call(handler as never, { body: {}, params: { id: 'x', action: 'user.ban' } });
       expect(response.status).toBe(401);
     }
@@ -377,7 +377,4 @@ describe('internal endpoints', () => {
     expect((await request('Bearer cron_integration_secret')).status).toBe(200);
   });
 
-  it('disables the payment simulator whenever a PayMongo key is configured', async () => {
-    expect((await call(mockPay, { as: 'alice', body: { paymentId: '3f2b8c1e-1a2b-4c3d-9e8f-0123456789ab', outcome: 'paid' } })).status).toBe(404);
-  });
 });

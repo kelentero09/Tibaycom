@@ -1,7 +1,7 @@
 // Prepares an ISOLATED environment for the browser and smoke tests:
 //   - its own database / storage folder (.wrangler/e2e-state) — your local dev data is never touched
-//   - its own secrets file (.wrangler/e2e.env) with NO PayMongo, Resend or Google keys, so tests use the
-//     built-in payment simulator and never call a real provider, whatever is in your .dev.vars
+//   - its own secrets file (.wrangler/e2e.env) with NO PayPal, Resend or Google keys, so tests never
+//     call a real provider, whatever is in your .dev.vars
 // Usage: pnpm e2e:prepare
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -18,8 +18,9 @@ writeFileSync(
     `BETTER_AUTH_SECRET=${randomBytes(32).toString('base64')}`,
     'TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA', // Cloudflare's always-pass test secret
     'RESEND_API_KEY=',
-    'PAYMONGO_SECRET_KEY=',
-    'PAYMONGO_WEBHOOK_SECRET=whsk_e2e',
+    'PAYPAL_CLIENT_ID=',
+    'PAYPAL_CLIENT_SECRET=',
+    'PAYPAL_WEBHOOK_ID=',
     `CRON_SECRET=${randomBytes(32).toString('hex')}`,
     'GOOGLE_CLIENT_ID=',
     'GOOGLE_CLIENT_SECRET=',

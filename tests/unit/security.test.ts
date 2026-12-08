@@ -4,42 +4,8 @@ import { onboardingSchema, profileUpdateSchema, usernameSchema } from '@/lib/val
 import { recurringRevenue, rate, parseRange } from '@/server/admin/metrics';
 import { toCsv } from '@/server/admin/queries';
 import { currentPeriod, isSubscriptionActive } from '@/server/entitlements';
-import { signWebhookPayload, verifyWebhookSignature } from '@/server/paymongo';
 import { hashPassword, verifyPassword } from '@/server/password';
 import { IMAGE_KEY_PATTERN, sniffImage } from '@/server/storage';
-
-describe('webhook signature verification', () => {
-  const secret = 'whsk_test_secret';
-  const body = JSON.stringify({ data: { id: 'evt_1', attributes: { type: 'checkout_session.payment.paid' } } });
-  const now = 1_800_000_000_000;
-  const t = now / 1000;
-
-  it('accepts a correctly signed test-mode payload', () => {
-    expect(verifyWebhookSignature(body, signWebhookPayload(body, secret, { live: false, timestamp: t }), secret, { live: false, now })).toBe(true);
-  });
-  it('rejects a tampered body', () => {
-    const header = signWebhookPayload(body, secret, { live: false, timestamp: t });
-    expect(verifyWebhookSignature(body.replace('evt_1', 'evt_2'), header, secret, { live: false, now })).toBe(false);
-  });
-  it('rejects the wrong secret', () => {
-    expect(verifyWebhookSignature(body, signWebhookPayload(body, 'other', { live: false, timestamp: t }), secret, { live: false, now })).toBe(false);
-  });
-  it('rejects replayed (stale) and future-dated deliveries', () => {
-    const header = signWebhookPayload(body, secret, { live: false, timestamp: t });
-    expect(verifyWebhookSignature(body, header, secret, { live: false, now: now + 301_000 })).toBe(false);
-    expect(verifyWebhookSignature(body, header, secret, { live: false, now: now - 301_000 })).toBe(false);
-  });
-  it('does not accept a test signature for a live deployment (and vice versa)', () => {
-    expect(verifyWebhookSignature(body, signWebhookPayload(body, secret, { live: false, timestamp: t }), secret, { live: true, now })).toBe(false);
-    expect(verifyWebhookSignature(body, signWebhookPayload(body, secret, { live: true, timestamp: t }), secret, { live: false, now })).toBe(false);
-  });
-  it.each([null, '', 'garbage', 't=abc,te=zz', `t=${t}`, `t=${t},te=,li=`, `te=deadbeef`])('rejects malformed header %j', (header) => {
-    expect(verifyWebhookSignature(body, header, secret, { live: false, now })).toBe(false);
-  });
-  it('rejects everything when no webhook secret is configured', () => {
-    expect(verifyWebhookSignature(body, signWebhookPayload(body, '', { live: false, timestamp: t }), '', { live: false, now })).toBe(false);
-  });
-});
 
 describe('image upload sniffing', () => {
   const bytes = (...values: number[]) => new Uint8Array([...values, ...new Array(16).fill(0)]);

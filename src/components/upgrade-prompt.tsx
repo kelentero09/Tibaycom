@@ -62,7 +62,7 @@ export function UpgradeDialogHost({ monthly, annual, premium }: HostProps) {
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">
-            <span className="text-2xl font-semibold text-foreground">{formatPHP(monthly).replace('.00', '')}</span> / month, or {formatPHP(annual).replace('.00', '')} a year. GCash, Maya or card — never charged automatically.
+            <span className="text-2xl font-semibold text-foreground">{formatPHP(monthly).replace('.00', '')}</span> / month, or {formatPHP(annual).replace('.00', '')} a year. Pay with PayPal — renews automatically, cancel any time.
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="ghost" onClick={() => setReason(null)}>

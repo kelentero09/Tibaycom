@@ -170,10 +170,10 @@ describe('shareable quotation link', () => {
 
 describe('error alerting', () => {
   it('notifies the owner by email and chat webhook on the first failure', async () => {
-    await reportProblem('payment_checkout', 'PayMongo refused to create a checkout session: 503');
-    expect(outbound.emails).toEqual([{ to: ['support@tibay.test'], subject: '[Tibay] Checkout could not be started with PayMongo' }]);
+    await reportProblem('payment_checkout', 'PayPal refused to create a subscription: 503');
+    expect(outbound.emails).toEqual([{ to: ['support@tibay.test'], subject: '[Tibay] Checkout could not be started with PayPal' }]);
     expect(outbound.webhookCalls).toHaveLength(1);
-    expect(outbound.webhookCalls[0]).toContain('PayMongo refused');
+    expect(outbound.webhookCalls[0]).toContain('PayPal refused');
   });
 
   it('throttles repeats to one notification per hour but keeps counting', async () => {

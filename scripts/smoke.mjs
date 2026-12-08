@@ -2,7 +2,7 @@
 // Usage: node scripts/smoke.mjs [baseUrl]     (default http://localhost:8787 = `wrangler dev` on the built Worker)
 // Start the Worker on the SEPARATE test database first (never your dev data):
 //   pnpm e2e:prepare && pnpm e2e:serve
-// Requires local mock-payment mode (no PayMongo key) and the Turnstile test secret.
+// Requires the Turnstile test secret. PayPal is not called: paid features are checked with the seeded Premium account.
 const BASE = process.argv[2] ?? 'http://localhost:8787';
 const PASSWORD = 'tibay-dev-password';
 let failures = 0;
@@ -64,7 +64,7 @@ check('private page redirects to login', [302, 303, 307].includes((await anon('/
 check('admin redirects to login', [302, 303, 307].includes((await anon('/admin')).status));
 check('unauthenticated API write is 401', (await anon('/api/projects', { method: 'POST', body: { title: 'x' } })).status === 401);
 check('cross-site API write is 403', (await anon('/api/projects', { method: 'POST', body: { title: 'x' }, headers: { origin: 'https://evil.example' } })).status === 403);
-check('unsigned webhook is 401', (await anon('/api/webhooks/paymongo', { method: 'POST', body: { data: { id: 'evt' } } })).status === 401);
+check('unsigned webhook is refused', [401, 503].includes((await anon('/api/webhooks/paypal', { method: 'POST', body: { id: 'WH-x', event_type: 'PAYMENT.SALE.COMPLETED', resource: {} } })).status));
 check('cron endpoint hidden', (await anon('/api/cron/daily', { method: 'POST' })).status === 404);
 check('wrong password rejected', (await anon('/api/auth/sign-in/email', { method: 'POST', body: { email: 'free@tibay.test', password: 'wrong-password-1' }, headers: { 'x-captcha-response': 't' } })).status === 401);
 
@@ -102,20 +102,16 @@ check('IDOR: other user cannot edit project', (await other(`/api/projects/${proj
 check('IDOR: other user cannot open quotation', (await other(`/quotations/${q1.json?.id}`)).status === 404);
 check('expired subscriber is treated as Free', (await other('/account/subscription')).text.includes('ended on'));
 
-// Upgrade through the payment simulator
-check('fake success URL grants nothing', (await free('/api/billing/verify', { method: 'POST', body: { paymentId: '3f2b8c1e-1a2b-4c3d-9e8f-0123456789ab' } })).status === 404);
-const checkout = await free('/api/billing/checkout', { method: 'POST', body: { interval: 'monthly', amount: 1 } });
-check('checkout started (mock gateway)', checkout.status === 200 && checkout.json?.checkoutUrl?.includes('/dev/checkout/'), checkout.text);
-check('still Free before payment', (await free('/api/projects', { method: 'POST', body: { title: 'x2', description: '', location: '', year: null } })).status === 402);
-const paid = await free('/api/dev/mock-pay', { method: 'POST', body: { paymentId: checkout.json?.paymentId, outcome: 'paid' } });
-check('simulated payment applied', paid.json?.result === 'applied', paid.text);
-check('replayed payment is a no-op', (await free('/api/dev/mock-pay', { method: 'POST', body: { paymentId: checkout.json?.paymentId, outcome: 'paid' } })).json?.result === 'already_applied');
-check('Premium unlocked: 3rd project allowed', (await free('/api/projects', { method: 'POST', body: { title: 'Premium project', description: '', location: '', year: null } })).status === 200);
-check('Premium unlocked: cover photo allowed', (await free('/api/profile/image?kind=cover', { method: 'PUT', raw: png })).status === 200);
-check('Premium unlocked: 3rd photo in a project allowed', (await free(`/api/projects/${projectA.json?.id}/photos`, { method: 'POST', raw: png })).status === 200);
-const manyQuotes = await Promise.all(Array.from({ length: 5 }, () => free('/api/quotations', { method: 'POST', body: quote })));
+// Paying happens at PayPal; a browser-supplied subscription id must never grant anything.
+const fakeActivation = await free('/api/billing/paypal/activate', { method: 'POST', body: { subscriptionId: 'I-FAKE12345678' } });
+check('made-up PayPal subscription grants nothing', fakeActivation.status >= 400, fakeActivation.text);
+check('still Free without payment', (await free('/api/projects', { method: 'POST', body: { title: 'x2', description: '', location: '', year: null } })).status === 402);
+const premium = await login('premium@tibay.test');
+check('Premium unlocked: project beyond the Free limit allowed', (await premium('/api/projects', { method: 'POST', body: { title: 'Premium project', description: '', location: '', year: null } })).status === 200);
+check('Premium unlocked: cover photo allowed', (await premium('/api/profile/image?kind=cover', { method: 'PUT', raw: png })).status === 200);
+const manyQuotes = await Promise.all(Array.from({ length: 5 }, () => premium('/api/quotations', { method: 'POST', body: quote })));
 check('Premium unlocked: quotations are unlimited', manyQuotes.every((r) => r.status === 200));
-check('subscription page shows Premium', (await free('/account/subscription')).text.includes('Premium is active until'));
+check('subscription page shows Premium', (await premium('/account/subscription')).text.includes('Premium is active until'));
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(failures ? 1 : 0);

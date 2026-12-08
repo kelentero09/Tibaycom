@@ -65,7 +65,7 @@ export function PlanSettingsForm({ initial }: { initial: PlanConfig }) {
       <Card>
         <CardHeader>
           <CardTitle>Premium pricing</CardTitle>
-          <CardDescription>Applies to new checkouts only. Existing paid periods are not affected. PayMongo’s minimum charge is ₱20.</CardDescription>
+          <CardDescription>These are the prices shown on the site. PayPal charges the amount set on each PayPal plan, so change the plan price in PayPal as well (paypal.com/billing/plans) to keep them the same.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <Field label="Monthly price (₱)" htmlFor="ps-monthly">

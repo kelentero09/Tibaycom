@@ -427,6 +427,8 @@ export const subscriptions = sqliteTable(
     /** User opted out of renewal reminders ("cancelled"); access continues until period end. */
     cancelAtPeriodEnd: bool('cancel_at_period_end').notNull().default(false),
     reminderSentAt: ts('reminder_sent_at'),
+    /** PayPal subscription id (I-...) while it renews automatically; NULL for complimentary grants and after cancellation. */
+    providerSubscriptionId: text('provider_subscription_id').unique(),
     createdAt: ts('created_at').notNull().default(now),
     updatedAt: ts('updated_at').notNull().default(now),
   },
@@ -449,7 +451,7 @@ export const payments = sqliteTable(
     netAmount: integer('net_amount').notNull().default(0),
     refundedAmount: integer('refunded_amount').notNull().default(0),
     checkoutSessionId: text('checkout_session_id').unique(),
-    /** PayMongo payment id (pay_...). Unique => a payment can only ever be applied once. */
+    /** PayPal sale (transaction) id. Unique => a payment can only ever be applied once. */
     providerPaymentId: text('provider_payment_id').unique(),
     paymentMethod: text('payment_method'),
     livemode: bool('livemode').notNull().default(false),

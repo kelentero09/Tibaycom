@@ -18,7 +18,7 @@ Built to run on Cloudflare's free tier: one Worker, one D1 database, one R2 buck
 | [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Tables, indexes, relationships, migrations |
 | [SECURITY.md](SECURITY.md) | Controls, payment security, Data Privacy Act notes |
 | [TESTING.md](TESTING.md) | Test suites, what they cover, how to run them |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Cloudflare setup, secrets, PayMongo, backups, go-live checklist |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Cloudflare setup, secrets, PayPal, backups, go-live checklist |
 
 ## Requirements
 
@@ -50,7 +50,7 @@ Local behaviour without external keys:
 
 - **Emails** (verification, password reset, reminders) are printed to the terminal — copy the link from there.
 - **Turnstile** uses Cloudflare's always-pass test keys.
-- **Payments** go to a built-in simulator page instead of PayMongo (only when no PayMongo key is set and `APP_ENV` is not `production`). Add PayMongo **test** keys to `.dev.vars` to use the real hosted checkout.
+- **Payments** are PayPal subscriptions and there is no local payment simulator. Until `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID` are set, the Subscribe button is hidden and the subscription page shows a notice instead. To use Premium locally, sign in as the seeded `premium@tibay.test` or grant Premium from `/admin/users`. To try a real subscription, put a PayPal **sandbox** app's credentials in `.dev.vars` and set `PAYPAL_ENV` to `sandbox` with sandbox plan ids in `wrangler.jsonc` (the plan ids committed there are live ones) — see DEPLOYMENT.md. PayPal's webhooks cannot reach `localhost`; the browser's confirmation call still activates Premium.
 - **Google sign-in** appears when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are in `.dev.vars`. In Google Cloud Console the OAuth client needs the redirect URI `http://localhost:3000/api/auth/callback/google` (see DEPLOYMENT.md).
 - After changing `.dev.vars`, restart `pnpm dev`.
 
@@ -78,7 +78,7 @@ Local behaviour without external keys:
 
 ## Project status
 
-All modules in the specification are implemented and verified locally (lint, typecheck, 141 unit/integration tests, 20 browser tests, and smoke tests against the built Worker). Nothing has been deployed and no live payment keys are configured. Read the *Before going live* list in [PROJECT_PLAN.md](PROJECT_PLAN.md).
+All modules in the specification are implemented and verified locally (lint, typecheck, 141 unit/integration tests, 20 browser tests, and smoke tests against the built Worker). Nothing has been deployed and no PayPal credentials are configured (`wrangler.jsonc` already names the two live PayPal plan ids). Read the *Before going live* list in [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Windows notes
 

@@ -7,6 +7,7 @@ import { formatPHP } from '@/lib/money';
 import { requireUser } from '@/server/auth';
 import { getDb, schema } from '@/server/db';
 import { getEntitlements, getPlanConfig } from '@/server/entitlements';
+import { PAYPAL_GRACE_MS, getPaypalConfig } from '@/server/paypal';
 
 export const metadata: Metadata = { title: 'Subscription', robots: { index: false } };
 
@@ -14,7 +15,7 @@ const formatDate = (date: Date) => date.toLocaleDateString('en-PH', { timeZone: 
 const daysUntil = (date: Date) => Math.ceil((date.getTime() - Date.now()) / 86_400_000);
 const statusBadge: Record<string, BadgeVariant> = { paid: 'success', pending: 'warning', failed: 'destructive', expired: 'outline', refunded: 'neutral' };
 
-type Props = { searchParams: Promise<{ payment?: string; cancelled?: string; reason?: string }> };
+type Props = { searchParams: Promise<{ reason?: string }> };
 
 export default async function SubscriptionPage({ searchParams }: Props) {
   const user = await requireUser('/account/subscription');
@@ -27,7 +28,10 @@ export default async function SubscriptionPage({ searchParams }: Props) {
   const { plan, subscription, limits } = entitlements;
   const isPremium = plan === 'premium';
   const daysLeft = subscription && isPremium ? daysUntil(subscription.currentPeriodEnd) : 0;
-  const returningPaymentId = params.payment && /^[0-9a-f-]{36}$/.test(params.payment) ? params.payment : null;
+  const autoRenews = isPremium && !!subscription?.providerSubscriptionId;
+  const paypalConfig = getPaypalConfig();
+  // Only public values cross to the browser: the client id and plan ids are visible in any PayPal button.
+  const paypal = paypalConfig ? { clientId: paypalConfig.clientId, plans: paypalConfig.plans } : null;
 
   return (
     <div className="container-page grid max-w-3xl gap-6 py-8">
@@ -41,20 +45,25 @@ export default async function SubscriptionPage({ searchParams }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-5">
-          {isPremium && subscription ? (
+          {isPremium && subscription && autoRenews ? (
+            <p className="text-sm text-muted-foreground">
+              Premium renews automatically through PayPal. Your next payment of <span className="font-medium text-foreground">{formatPHP(subscription.priceAmount)}</span> is on{' '}
+              <span className="font-medium text-foreground">{formatDate(new Date(subscription.currentPeriodEnd.getTime() - PAYPAL_GRACE_MS))}</span>.
+            </p>
+          ) : isPremium && subscription ? (
             <p className="text-sm text-muted-foreground">
               Premium is active until <span className="font-medium text-foreground">{formatDate(subscription.currentPeriodEnd)}</span> ({daysLeft} day{daysLeft === 1 ? '' : 's'} left). It does not renew automatically.
             </p>
           ) : subscription ? (
             <p className="text-sm text-muted-foreground">
-              Your Premium {subscription.status === 'revoked' ? 'was refunded' : `ended on ${formatDate(subscription.currentPeriodEnd)}`}. Your content is safe — renew to show everything again.
+              Your Premium {subscription.status === 'revoked' ? 'was refunded' : `ended on ${formatDate(subscription.currentPeriodEnd)}`}. Your content is safe — subscribe again to show everything.
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
               You are on the Free plan: {limits.projects} projects, {limits.photosPerProject} photos per project and {limits.quotationsPerMonth === null ? 'unlimited' : limits.quotationsPerMonth} quotations per month, {limits.updatesPerProject} timeline updates per project and {limits.postsPerDay === null ? 'unlimited' : limits.postsPerDay} community posts per day.
             </p>
           )}
-          <SubscriptionPanel pricing={config.pricing} isPremium={isPremium} cancelAtPeriodEnd={subscription?.cancelAtPeriodEnd ?? false} returningPaymentId={returningPaymentId} cancelledCheckout={!!params.cancelled} />
+          <SubscriptionPanel pricing={config.pricing} isPremium={isPremium} autoRenews={autoRenews} cancelAtPeriodEnd={subscription?.cancelAtPeriodEnd ?? false} userId={user.id} paypal={paypal} />
         </CardContent>
       </Card>
 

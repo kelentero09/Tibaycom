@@ -34,20 +34,22 @@ Email the address configured as `SUPPORT_EMAIL` with details and reproduction st
 - Project, photo and monthly quotation limits are enforced **atomically in SQL** (`INSERT … SELECT … WHERE count < limit`, conditional upsert), so parallel requests cannot slip past a limit.
 - Premium-only features are refused server-side: cover upload (402), quotation history (402), logo on quotations (the logo URL is never sent to Free accounts).
 
-## Payments (`src/server/paymongo.ts`, `src/server/billing.ts`, `src/app/api/webhooks/paymongo/route.ts`)
+## Payments (`src/server/paypal.ts`, `src/server/billing.ts`, `src/app/api/billing/paypal/activate/route.ts`, `src/app/api/webhooks/paypal/route.ts`)
 
-- Card and wallet details are entered on **PayMongo's hosted checkout**. Tibay never receives or stores them (keeps the app out of PCI scope beyond SAQ-A).
-- **The price is never taken from the client**: the browser sends only `monthly` or `annual`.
-- **Webhook authenticity**: `Paymongo-Signature` (`t=…,te=…,li=…`) is verified as HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret, in constant time, using the live or test signature according to the configured key.
-- **Replay protection**: timestamps older or newer than 5 minutes are rejected; processed event ids are stored in `webhook_events`.
-- **Server-side verification**: the webhook body is treated as a notification only. The checkout session is re-fetched from PayMongo's API with the secret key before anything is granted. The return-URL check does the same; a success URL alone activates nothing.
-- **Idempotency**: checkout creation sends an `Idempotency-Key`; applying a payment is one D1 transaction guarded by the payment still being unclaimed, and `provider_payment_id` is unique — duplicate deliveries and races are no-ops.
-- **Integrity checks before granting**: amount, currency (PHP) and live/test mode must equal what the server recorded. Mismatches are rejected and audited (`payment.rejected`).
-- Test-mode events are ignored by a live deployment and vice versa.
-- Every payment event writes an audit entry (`payment.checkout_started`, `payment.paid`, `payment.failed`, `payment.refunded`, `payment.rejected`, `webhook.signature_invalid`).
-- The local payment simulator (`/dev/checkout`, `/api/dev/mock-pay`) returns 404 unless **no** PayMongo key is configured **and** `APP_ENV` is not `production`.
+- Payment details are entered in **PayPal's own window** (the JS SDK Subscribe button). Tibay never receives or stores card or account details (keeps the app out of PCI scope beyond SAQ-A).
+- **The price is never taken from the client**: the amount charged is fixed on the PayPal billing plan. The browser only picks which of our two plans to subscribe to, and the server accepts a subscription only if its plan id is one of ours (`PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`).
+- **Approval in the browser grants nothing.** After approval the browser posts only the subscription id to `POST /api/billing/paypal/activate` (signed-in users only, id format checked, rate limited). The id is a pointer: the server fetches the subscription from PayPal's API with its own credentials and grants Premium only if all of these hold — status `ACTIVE`, plan id is ours, PayPal shows a completed payment, currency is PHP, and `custom_id` (set to the Tibay user id when the button created the subscription) equals the signed-in user. One user cannot claim another user's subscription.
+- **Webhook authenticity**: each delivery's `Paypal-Transmission-*` / `Paypal-Auth-Algo` / `Paypal-Cert-Url` headers and raw body are sent to PayPal's **verify-webhook-signature API** together with our `PAYPAL_WEBHOOK_ID`; only `verification_status = SUCCESS` is accepted. The body is embedded byte-for-byte, so a tampered body fails. Because the check is bound to our webhook id and environment (`PAYPAL_ENV`), a sandbox event or one meant for another app does not pass on this deployment. Invalid deliveries get 401 and are audited; if PayPal cannot be reached to verify, the endpoint answers 503 so PayPal retries rather than the event being lost.
+- **Replay protection**: processed event ids are stored in `webhook_events`; a repeated id is acknowledged and ignored.
+- **Server-side verification**: the webhook body is treated as a notification only. The subscription is always re-fetched from PayPal's API before anything is granted, extended or ended.
+- **Idempotency**: `syncPaypalSubscription()` uses single atomic statements and only ever moves the period end forward; `payments.provider_payment_id` (the PayPal sale id) and `subscriptions.provider_subscription_id` are unique — duplicate deliveries, replays under a new event id and the webhook/browser race are no-ops.
+- **Integrity checks before granting**: unknown plan, wrong currency, missing or mismatched owner and unknown user are rejected and audited (`payment.rejected` with the reason). An overdue or not-yet-paid subscription stays pending.
+- **Refunds**: a full refund (or reversal) of the payment that currently grants access revokes Premium and cancels the PayPal subscription so the customer is not charged again; a refund event without an amount never revokes anything and alerts the owner instead.
+- **Cancellation** calls PayPal's cancel API; if PayPal cannot be reached nothing is marked as cancelled and the member is told to retry.
+- Payment events write audit entries (`subscription.activated`, `payment.paid`, `payment.failed`, `payment.refunded`, `payment.rejected`, `payment.activation_refused`, `subscription.renewal_stopped`, `subscription.cancelled`, `webhook.signature_invalid`).
+- There is no payment simulator or test back door. Until `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID` and both plan ids are set, the Subscribe button is hidden and the activation and webhook endpoints answer 503.
 
-> **Assumption to confirm in PayMongo test mode before going live:** the signature format above follows PayMongo's published scheme, but the page documenting it could not be retrieved while building. `DEPLOYMENT.md` includes a step to verify one real test webhook end to end.
+> **To confirm in the PayPal sandbox before going live:** the integration has only been exercised against a faked PayPal API. `DEPLOYMENT.md` step 7 verifies one real subscription, webhook, cancellation and refund end to end, including that the REST app's credentials can read subscriptions created through the Subscribe button.
 
 ## Shared quotation links
 - The link token is 32 bytes from the platform CSPRNG (base64url). Lookups require the exact format and use a bound parameter and a unique index.
@@ -79,7 +81,7 @@ Email the address configured as `SUPPORT_EMAIL` with details and reproduction st
 
 ## HTTP hardening (`next.config.ts`)
 
-`Content-Security-Policy` (self-only, Turnstile allow-listed, no framing, no objects), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`, and no `X-Powered-By`.
+`Content-Security-Policy` (self-only, Turnstile allow-listed, PayPal allow-listed — `https://*.paypal.com` and `https://*.paypalobjects.com` in `script-src`, `img-src`, `connect-src` and `frame-src`, which the Subscribe button needs — no framing, no objects), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`, and no `X-Powered-By`.
 
 Known limitation: `script-src` and `style-src` include `'unsafe-inline'` because Next.js inlines its hydration payload and the chart/dialog libraries set inline styles. A nonce-based CSP is a possible future hardening; the absence of any user-supplied HTML is the primary XSS defence.
 
@@ -93,7 +95,8 @@ Known limitation: `script-src` and `style-src` include `'unsafe-inline'` because
 | Contact form | 3 / hour per IP + Turnstile |
 | Uploads | 60 / hour per user |
 | Profile / project / quotation writes | 60–120 / hour per user |
-| Checkout creation | 10 / hour per user |
+| PayPal activation (confirming a subscription) | 60 / hour per user |
+| Subscription cancel | 20 / hour per user |
 | Admin actions / exports | 300 / 30 per hour per admin |
 
 Counters are stored in D1 (one atomic upsert), so they hold across Worker isolates. For volumetric attacks, enable Cloudflare's WAF rate-limiting rules on the zone as an outer layer.
@@ -101,9 +104,9 @@ Counters are stored in D1 (one atomic upsert), so they hold across Worker isolat
 ## Secrets
 
 - Secrets are **never** in the repository: `.dev.vars` (git-ignored) locally, `wrangler secret put` in production. `.env.example` lists every name with no values.
-- `wrangler.jsonc` `vars` holds only non-secret configuration (site URL, sender address, Turnstile **site** key).
+- `wrangler.jsonc` `vars` holds only non-secret configuration (site URL, sender address, Turnstile **site** key, `PAYPAL_ENV` and the two PayPal plan ids).
 - Server modules import `server-only`, so a secret-bearing module cannot be bundled into client JavaScript.
-- Required secrets: `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `PAYMONGO_SECRET_KEY`, `PAYMONGO_WEBHOOK_SECRET`, `CRON_SECRET`. Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `ALERT_WEBHOOK_URL`.
+- Required secrets: `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `CRON_SECRET`. Needed for payments (read with `optionalEnv()`; the Subscribe button stays hidden until all three are set): `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`. The client id is also sent to the browser to load PayPal's SDK — it is a public identifier; the secret and webhook id never leave the server. Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `ALERT_WEBHOOK_URL`.
 - Downloaded OAuth credential files (`client_secret*.json`) are git-ignored.
 
 ## Audit logging
@@ -125,7 +128,7 @@ Implemented in the product:
 Operator responsibilities before launch (not solvable in code):
 - Appoint a **Data Protection Officer** and, if the NPC's thresholds apply, register with the National Privacy Commission.
 - Complete the Privacy Policy and Terms templates with the legal entity's name and address and have them reviewed by counsel.
-- Sign or accept data-processing terms with Cloudflare, PayMongo and Resend (cross-border processing).
+- Sign or accept data-processing terms with Cloudflare, PayPal and Resend (cross-border processing).
 - Keep a breach-response procedure: qualifying breaches must be notified to the NPC and affected data subjects within 72 hours of knowledge.
 - Professionals enter their own clients' details in quotations; the Terms place responsibility for a lawful basis on them — confirm this allocation with counsel.
 

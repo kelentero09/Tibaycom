@@ -12,7 +12,7 @@ Tibay is a **modular monolith**: one Next.js application, deployed as one Cloudf
 | File storage | Cloudflare R2 (private bucket) | Images are served through the Worker at `/img/...`. |
 | Auth | Better Auth (email + password, email verification, TOTP 2FA, admin role/ban) | Sessions and rate limits are stored in D1. |
 | Bot protection | Cloudflare Turnstile | Sign-up, sign-in, password reset, inquiry, report and contact forms. |
-| Payments | PayMongo Checkout Sessions + webhooks | Prepaid periods with manual renewal (see *Billing*). |
+| Payments | PayPal Subscriptions (JS SDK Subscribe button, REST API, webhooks) | Auto-renewing monthly / annual plans (see *Billing*). |
 | Email | Resend HTTP API (plain `fetch`, no SDK) | Logged to the console when no key is set in development. |
 | UI | Tailwind CSS v4, shadcn-style components on Radix primitives, Lucide icons, Sonner toasts | Components are hand-written in `src/components/ui`. |
 | Charts / tables | Recharts, TanStack Table v9 | Admin only. |
@@ -37,7 +37,6 @@ src/
       quotations/           List, new, view, edit
       inbox/                Requests from clients
       account/              subscription, security
-      dev/checkout/[id]/    Local payment simulator (404 unless mock mode)
     q/[token]/              Read-only shared quotation (no site chrome, noindex)
     admin/                  Super Admin area (own layout, role + 2FA gate)
     api/                    Route handlers (JSON)
@@ -53,7 +52,7 @@ src/
     http.ts                 `route()` wrapper: origin check, authn/authz, rate limit, error shape
     entitlements.ts         Plan configuration + "is this user Premium right now?"
     profiles.ts, quotations.ts, storage.ts
-    paymongo.ts, billing.ts PayMongo client, signature verification, payment application
+    paypal.ts, billing.ts   PayPal REST client + webhook verification; subscription sync, payments, refunds
     maintenance.ts          Daily jobs
     alerts.ts               Owner notifications for operational failures
     locale.ts               Language cookie → dictionary
@@ -74,9 +73,9 @@ tests/                      unit/, integration/, e2e/
 Browser ──► Cloudflare Worker (custom-worker.ts)
               └─► OpenNext handler ─► Next.js App Router
                      ├─ Server Components  ─► src/server/* ─► D1 / R2
-                     └─ Route Handlers     ─► route() ─► src/server/* ─► D1 / R2 / PayMongo / Resend
+                     └─ Route Handlers     ─► route() ─► src/server/* ─► D1 / R2 / PayPal / Resend
 Cron Trigger ──► custom-worker.scheduled ─► POST /api/cron/daily (Bearer CRON_SECRET)
-PayMongo ──► POST /api/webhooks/paymongo (HMAC signature)
+PayPal ──► POST /api/webhooks/paypal (verified through PayPal's verify-webhook-signature API)
 ```
 
 Every page is rendered on demand (`export const dynamic = 'force-dynamic'` in the root layout) because each one reads request-scoped Cloudflare bindings. Consequently no ISR cache, KV namespace or R2 cache bucket is needed. Static assets under `/_next/static` are served by Workers Static Assets with immutable caching and do not invoke the Worker.
@@ -91,7 +90,7 @@ Owners edit from their own profile page (`/p/username`): an owner-only bar opens
 - **Premium is derived, never stored as a flag**: a user is Premium iff `subscriptions.status = 'active' AND current_period_end > now`. An expired period is Free immediately, even before the daily job marks it `expired`.
 - Limits are enforced in SQL in the same statement as the insert (projects; photos **per project**) or as a conditional upsert (monthly quotation counter), so concurrent requests cannot exceed a limit.
 - **Upgrade prompts**: any API response with HTTP 402 makes the client helper (`src/lib/api-client.ts`) fire a `tibay:upgrade` event; one `UpgradeDialogHost` in the site layout shows the dialog with a reason-specific message. Inline `UpgradeBanner`s appear just before a limit is reached.
-- **Downgrade never deletes**. Over-limit projects/photos and the cover photo are hidden from visitors; quotation history beyond the current month is locked. Everything returns on renewal.
+- **Downgrade never deletes**. Over-limit projects/photos and the cover photo are hidden from visitors; quotation history beyond the current month is locked. Everything returns when the user subscribes again.
 
 ### Sign-in
 Email + password (with verification, optional TOTP) and, when credentials are configured, Google / Facebook through Better Auth's social providers. A social login with an already-registered, verified email signs into the same account. A database hook refuses to link a social login to an administrator, and promoting an account to admin removes any linked social logins, so the admin area always requires password + TOTP.
@@ -109,18 +108,23 @@ A visitor's quotation request is inserted into `inquiries` first and emailed sec
 - Custom branding: the server only sends the logo URL to Premium accounts, and adds the "Made with Tibay" footer flag for Free accounts.
 - **Sharing**: the owner can create a read-only client link `/q/<token>` (32 random bytes, stored in `quotations.share_token`). The page lives outside the site layout, is `noindex`, sends no referrer, and renders the same `QuotationDocumentView` component as the owner's preview. Turning the link off nulls the token; turning it on again issues a new one. The PDF can also be sent through the device share sheet (Web Share API with a file), falling back to a download.
 
-### Billing (PayMongo)
-PayMongo's Subscriptions API requires account activation by PayMongo and was not assumed. Tibay sells **prepaid periods** through **Checkout Sessions** (GCash, Maya, cards, GrabPay, QR Ph):
+### Billing (PayPal Subscriptions)
+Tibay sells **auto-renewing subscriptions** through PayPal: two billing plans (monthly and annual) created in the PayPal business account and named by `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`. PayPal charges the member every period until they cancel. The Subscribe button is hidden (a notice is shown instead) until the three PayPal secrets and both plan ids are present (`getPaypalConfig()` in `src/server/paypal.ts`).
 
-1. `POST /api/billing/checkout` — the server reads the price from configuration, inserts a `pending` payment and creates a Checkout Session with `Idempotency-Key` and `reference_number` = our payment id.
-2. The user pays on PayMongo's hosted page.
-3. `checkout_session.payment.paid` webhook → signature verified → the session is **re-fetched from PayMongo's API** → `applyPaidCheckout()`.
-4. In parallel, the return URL makes the browser call `POST /api/billing/verify`, which performs the same server-side lookup (covers a delayed webhook). The success URL by itself grants nothing.
-5. `applyPaidCheckout()` runs two guarded statements in one D1 transaction (extend subscription, claim payment). Re-delivery, replay and webhook/return races are no-ops. Amount, currency and live/test mode must match what the server recorded.
+1. The subscription page renders PayPal's JS SDK **Subscribe button** for the selected plan (`src/components/account/paypal-subscribe.tsx`), creating the subscription with `plan_id` and `custom_id` = the Tibay user id.
+2. The member approves in PayPal's window. Approval by itself grants nothing.
+3. The browser posts the subscription id to `POST /api/billing/paypal/activate` (retrying for a few seconds while PayPal registers the first charge). The server **fetches the subscription from PayPal's API** and calls `syncPaypalSubscription()`, which grants Premium only if the status is `ACTIVE`, the plan id is one of ours, PayPal shows a payment, its currency is PHP, and `custom_id` equals the signed-in user.
+4. In parallel, PayPal calls `POST /api/webhooks/paypal`. The delivery is verified through PayPal's verify-webhook-signature API (with `PAYPAL_WEBHOOK_ID`), deduplicated in `webhook_events`, and the subscription is **always re-fetched** — the body is only a notification. Events handled:
+   - `PAYMENT.SALE.COMPLETED` (first and renewal charges) — extends the period and inserts one `payments` row with fee and net; the unique sale id makes re-delivery a no-op.
+   - `PAYMENT.SALE.REFUNDED` / `PAYMENT.SALE.REVERSED` — records the refund; a full refund of the payment that currently grants access revokes Premium and cancels the PayPal subscription.
+   - `BILLING.SUBSCRIPTION.ACTIVATED` / `RE-ACTIVATED` / `UPDATED` / `CANCELLED` / `SUSPENDED` / `EXPIRED` / `PAYMENT.FAILED` — re-sync the row; a failed renewal is also recorded as a `failed` payment and alerts the owner.
+5. `syncPaypalSubscription()` is idempotent: three single-statement steps (create the row, link the PayPal id, move the end date forward only). Webhook retries, replays, out-of-order events and the webhook/browser race cannot double or shorten a period, and the welcome email is sent once.
 
-Renewal is manual: a reminder email is sent `renewalReminderDays` before the end; paying early stacks onto the remaining time. "Cancel" stops reminders and keeps access until the period ends. Refunds are issued in the PayMongo dashboard; the `payment.refunded` webhook records them and revokes the period a full refund paid for.
+The period end is PayPal's `next_billing_time` plus three days of grace (`PAYPAL_GRACE_MS`): PayPal retries failed renewals and the webhook can land after the billing time. If renewals keep failing the period simply runs out and the daily job downgrades the account.
 
-If automatic recurring billing is enabled on the PayMongo account later, it can be added behind `src/server/billing.ts` without changing the entitlement model.
+**Cancel** on the subscription page calls PayPal's cancel API; access continues to the end of the paid period. A cancelled PayPal subscription cannot be resumed — the member subscribes again after it ends. Cancelling in the PayPal account has the same effect (via the webhook). `subscriptions.provider_subscription_id` holds the PayPal id while the subscription renews and is `NULL` after cancellation and for complimentary admin grants; ending-soon reminder emails (`renewalReminderDays`) go only to those non-renewing periods. Refunds are issued in the PayPal dashboard.
+
+Prices shown on the site come from `/admin/settings`, but the amount actually charged is set on the PayPal plan — a price change must be made in both places.
 
 ### Images
 The browser resizes (max 1920 px) and re-encodes to WebP (JPEG fallback) before upload, which also strips EXIF/GPS data. The server checks size (≤ 1.5 MB), sniffs magic bytes (JPEG/PNG/WebP only), generates the key itself (`kind/userId/uuid.ext`) and stores it in R2. `/img/[...key]` serves with a one-year immutable cache, `nosniff` and a locked-down CSP.
@@ -129,10 +133,10 @@ The browser resizes (max 1920 px) and re-encodes to WebP (JPEG fallback) before 
 Order is `project_photos.sort_order`; the first photo is the cover. Reordering replaces the whole order in one batch after checking the submitted ids are exactly the project's photos.
 
 ### Failure alerts (`src/server/alerts.ts`)
-`reportProblem(kind, message)` is called where things can fail in production (email send, checkout creation, payment failure / rejection, webhook signature and processing, daily job, unhandled API errors). It upserts one row per kind in `alerts`, then atomically claims the right to notify (at most once an hour per kind) and sends to email and an optional chat webhook. It never throws. `/admin/system` lists recorded problems and can send a test alert.
+`reportProblem(kind, message)` is called where things can fail in production (email send, failed renewal charges, refunds that need manual attention, a PayPal subscription that must be cancelled by hand, webhook signature and processing, daily job, unhandled API errors). It upserts one row per kind in `alerts`, then atomically claims the right to notify (at most once an hour per kind) and sends to email and an optional chat webhook. It never throws. `/admin/system` lists recorded problems and can send a test alert.
 
 ### Daily maintenance (cron, 02:15 Manila)
-Mark lapsed subscriptions expired and email the owner · send renewal reminders · close abandoned checkouts · delete orphaned R2 objects (one page per run) · prune expired sessions, verification tokens, rate-limit rows, old webhook ids and requests older than 180 days.
+Mark lapsed subscriptions expired and email the owner · send ending-soon reminders for periods that do not auto-renew · close stale `pending` payment rows · delete orphaned R2 objects (one page per run) · prune expired sessions, verification tokens, rate-limit rows, old webhook ids and requests older than 180 days.
 
 ## Cost profile
 

@@ -3,15 +3,17 @@ import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
 
 const isProd = process.env.NODE_ENV === 'production';
 
-// React hydration and Turnstile need inline scripts; everything else is locked to same-origin.
+// React hydration and Turnstile need inline scripts. PayPal's Subscribe button loads its SDK, frames and images
+// from paypal.com / paypalobjects.com. Everything else is locked to same-origin.
+const paypal = 'https://*.paypal.com https://*.paypalobjects.com';
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isProd ? '' : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com ${paypal}${isProd ? '' : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${paypal}`,
   "font-src 'self' data:",
-  "connect-src 'self'",
-  'frame-src https://challenges.cloudflare.com',
+  `connect-src 'self' ${paypal}`,
+  `frame-src https://challenges.cloudflare.com ${paypal}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

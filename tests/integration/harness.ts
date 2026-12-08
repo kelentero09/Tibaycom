@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import { getPlatformProxy, type PlatformProxy } from 'wrangler';
-import { signWebhookPayload } from '@/server/paymongo';
+import type { PaypalSubscription } from '@/server/paypal';
 import { setTestEnv } from '../stubs/cloudflare-context';
 
 export const SITE = 'http://localhost:3000';
-export const WEBHOOK_SECRET = 'whsk_integration_secret';
+export const PAYPAL = { clientId: 'paypal-client-id', secret: 'paypal-client-secret', webhookId: 'WH-INTEGRATION', monthly: 'P-TESTMONTHLY', annual: 'P-TESTANNUAL', api: 'https://api-m.sandbox.paypal.com' };
 export const CRON_SECRET = 'cron_integration_secret';
 export const ALERT_WEBHOOK = 'https://hooks.tibay.test/alerts';
 
@@ -24,11 +24,9 @@ export async function setupTestPlatform(overrides: Partial<CloudflareEnv> = {}) 
     BETTER_AUTH_SECRET: 'integration-secret-integration-secret',
     TURNSTILE_SECRET_KEY: 'turnstile-secret',
     RESEND_API_KEY: 're_test',
-    PAYMONGO_SECRET_KEY: 'sk_test_integration',
-    PAYMONGO_WEBHOOK_SECRET: WEBHOOK_SECRET,
     CRON_SECRET,
-    // Optional integration (not part of the generated env type): chat webhook for owner alerts.
-    ...({ ALERT_WEBHOOK_URL: ALERT_WEBHOOK } as object),
+    // Optional integrations (not part of the generated env type): chat webhook for owner alerts, PayPal sandbox.
+    ...({ ALERT_WEBHOOK_URL: ALERT_WEBHOOK, PAYPAL_ENV: 'sandbox', PAYPAL_CLIENT_ID: PAYPAL.clientId, PAYPAL_CLIENT_SECRET: PAYPAL.secret, PAYPAL_WEBHOOK_ID: PAYPAL.webhookId, PAYPAL_PLAN_MONTHLY: PAYPAL.monthly, PAYPAL_PLAN_ANNUAL: PAYPAL.annual } as object),
     ...overrides,
   };
   setTestEnv(env);
@@ -45,38 +43,40 @@ export async function teardownTestPlatform() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Outbound HTTP (PayMongo, Turnstile, Resend) is always faked         */
+/* Outbound HTTP (PayPal, Turnstile, Resend) is always faked           */
 /* ------------------------------------------------------------------ */
 
-export type FakeSession = { id: string; amount: number; paid: boolean; livemode?: boolean; fee?: number; paymentId?: string; metadata?: Record<string, string> };
 export const outbound = {
   emails: [] as { to: string[]; subject: string }[],
-  checkoutRequests: [] as { body: { data: { attributes: Record<string, unknown> } }; idempotencyKey: string | null }[],
-  sessions: new Map<string, FakeSession>(),
+  /** What PayPal's API "knows": the source of truth the server must consult. */
+  paypalSubscriptions: new Map<string, PaypalSubscription>(),
+  /** Subscription ids the server asked PayPal to cancel. */
+  paypalCancelled: [] as string[],
+  paypalDown: false,
   turnstileOk: true,
-  paymongoDown: false,
   resendDown: false,
   /** Bodies posted to the alert chat webhook. */
   webhookCalls: [] as string[],
 };
 
-export function sessionResource(session: FakeSession) {
-  return {
-    id: session.id,
-    type: 'checkout_session',
-    attributes: {
-      checkout_url: `https://checkout.paymongo.test/${session.id}`,
-      livemode: session.livemode ?? false,
-      metadata: session.metadata ?? null,
-      payments: session.paid
-        ? [{ id: session.paymentId ?? `pay_${session.id}`, attributes: { amount: session.amount, currency: 'PHP', status: 'paid', fee: session.fee ?? 373, net_amount: session.amount - (session.fee ?? 373), paid_at: Math.floor(Date.now() / 1000), source: { type: 'gcash' } } }]
-        : [],
-    },
+let paypalCounter = 0;
+/** Registers a subscription at the fake PayPal: active, on the monthly plan, first payment made, created for `userId`. */
+export function paypalSubscription(userId: string, patch: Partial<PaypalSubscription> & { interval?: 'monthly' | 'annual'; paid?: boolean; amount?: string } = {}) {
+  const { interval = 'monthly', paid = true, amount = interval === 'annual' ? '3990.00' : '399.00', ...rest } = patch;
+  const days = interval === 'annual' ? 365 : 30;
+  const subscription: PaypalSubscription = {
+    id: `I-TEST${String(++paypalCounter).padStart(8, '0')}`,
+    plan_id: PAYPAL[interval],
+    status: 'ACTIVE',
+    custom_id: userId,
+    billing_info: { next_billing_time: new Date(Date.now() + days * 86_400_000).toISOString(), ...(paid ? { last_payment: { amount: { currency_code: 'PHP', value: amount }, time: new Date().toISOString() } } : {}) },
+    ...rest,
   };
+  outbound.paypalSubscriptions.set(subscription.id, subscription);
+  return subscription;
 }
 
 export function installFetchMock() {
-  let counter = 0;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
@@ -91,18 +91,26 @@ export function installFetchMock() {
       outbound.emails.push({ to: body.to, subject: body.subject });
       return json({ id: 'email_1' });
     }
-    if (url === 'https://api.paymongo.com/v1/checkout_sessions' && init?.method === 'POST') {
-      if (outbound.paymongoDown) return json({ errors: [{ detail: 'Service unavailable' }] }, 503);
-      const body = JSON.parse(String(init.body)) as { data: { attributes: { line_items: { amount: number }[]; metadata: Record<string, string> } } };
-      outbound.checkoutRequests.push({ body, idempotencyKey: new Headers(init.headers).get('idempotency-key') });
-      const session: FakeSession = { id: `cs_test_${++counter}`, amount: body.data.attributes.line_items[0]!.amount, paid: false, metadata: body.data.attributes.metadata };
-      outbound.sessions.set(session.id, session);
-      return json({ data: sessionResource(session) });
-    }
-    const match = url.match(/^https:\/\/api\.paymongo\.com\/v1\/checkout_sessions\/([^/]+)$/);
-    if (match) {
-      const session = outbound.sessions.get(decodeURIComponent(match[1]!));
-      return session ? json({ data: sessionResource(session) }) : json({ errors: [{ detail: 'not found' }] }, 404);
+    if (url.startsWith(PAYPAL.api)) {
+      if (outbound.paypalDown) return json({ message: 'Service unavailable' }, 503);
+      const path = url.slice(PAYPAL.api.length);
+      const headers = new Headers(init?.headers);
+      if (path === '/v1/oauth2/token') return headers.get('authorization') === `Basic ${btoa(`${PAYPAL.clientId}:${PAYPAL.secret}`)}` ? json({ access_token: 'paypal-access-token', expires_in: 3600 }) : json({ error: 'invalid_client' }, 401);
+      if (headers.get('authorization') !== 'Bearer paypal-access-token') return json({ message: 'Unauthorized' }, 401);
+      if (path === '/v1/notifications/verify-webhook-signature') {
+        // The real API checks a certificate signature; the fake accepts the marker the test helper sends, for OUR webhook id only.
+        const body = JSON.parse(String(init?.body)) as { webhook_id: string; transmission_sig: string; webhook_event?: { id?: string } };
+        const genuine = body.webhook_id === PAYPAL.webhookId && body.transmission_sig === `signed:${body.webhook_event?.id}`;
+        return json({ verification_status: genuine ? 'SUCCESS' : 'FAILURE' });
+      }
+      const match = path.match(/^\/v1\/billing\/subscriptions\/([^/]+)(\/cancel)?$/);
+      const subscription = match && outbound.paypalSubscriptions.get(decodeURIComponent(match[1]!));
+      if (!match || !subscription) return json({ message: 'The specified resource does not exist.' }, 404);
+      if (!match[2]) return json(subscription);
+      outbound.paypalCancelled.push(subscription.id);
+      subscription.status = 'CANCELLED';
+      if (subscription.billing_info) delete subscription.billing_info.next_billing_time;
+      return new Response(null, { status: 204 });
     }
     throw new Error(`Unexpected outbound request in test: ${url}`);
   });
@@ -176,11 +184,19 @@ export async function call(handler: Handler, options: CallOptions = {}) {
   return { status: response.status, data, headers: response.headers };
 }
 
-/** Builds a signed PayMongo webhook request. */
-export function webhookRequest(event: { id: string; type: string; resource: unknown; livemode?: boolean }, options: { secret?: string; timestamp?: number; tamper?: boolean } = {}) {
-  const payload = JSON.stringify({ data: { id: event.id, type: 'event', attributes: { type: event.type, livemode: event.livemode ?? false, data: event.resource } } });
-  const signature = signWebhookPayload(payload, options.secret ?? WEBHOOK_SECRET, { live: false, timestamp: options.timestamp });
-  return new Request(`${SITE}/api/webhooks/paymongo`, { method: 'POST', headers: { 'paymongo-signature': signature, 'content-type': 'application/json' }, body: options.tamper ? payload.replace(event.id, `${event.id}x`) : payload });
+/** Builds a PayPal webhook delivery. `signed: false` (or a changed body) makes the fake verification API answer FAILURE. */
+export function paypalWebhook(event: { id: string; type: string; resource: unknown }, options: { signed?: boolean; tamper?: boolean; headers?: boolean } = {}) {
+  const payload = JSON.stringify({ id: event.id, event_type: event.type, resource: event.resource });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (options.headers !== false)
+    Object.assign(headers, {
+      'paypal-auth-algo': 'SHA256withRSA',
+      'paypal-cert-url': 'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-test',
+      'paypal-transmission-id': `tx-${event.id}`,
+      'paypal-transmission-time': new Date().toISOString(),
+      'paypal-transmission-sig': options.signed === false ? 'forged' : `signed:${event.id}`,
+    });
+  return new Request(`${SITE}/api/webhooks/paypal`, { method: 'POST', headers, body: options.tamper ? payload.replace(event.id, `${event.id}x`) : payload });
 }
 
 /** Shared mock for `@/server/auth`: the session is whoever the `x-test-user` header names, loaded from the real database. */

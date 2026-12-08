@@ -5,7 +5,7 @@ const PORT = 8787;
 
 /**
  * E2E runs against the BUILT Worker in the local Workers runtime (the same bundle that gets deployed),
- * using the local D1 database and the payment simulator.
+ * using the local D1 database. PayPal is never called.
  * Prepare first:  pnpm build:worker && pnpm e2e:prepare
  */
 export default defineConfig({
