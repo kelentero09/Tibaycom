@@ -11,9 +11,10 @@
 //   node scripts/seed-demo.mjs --production --remove   remove it from the deployed site
 // In production mode the sample accounts cannot be signed in to, no phone numbers are published, real members'
 // profiles are never touched, and and no private requests are created. Sample reviews are included, none marked verified.
-// Photos are freely licensed images from Wikimedia Commons, downloaded once into .wrangler/demo-images/.
+// Photos are freely licensed images from Wikimedia Commons, downloaded once into .wrangler/demo-images/. The
+// project and post photos are the reviewed, Philippines-only list in scripts/demo-images.json (with licence and author).
 import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { getPlatformProxy } from 'wrangler';
 
 const PROD = process.argv.includes('--production');
@@ -44,30 +45,9 @@ const day = (msAgo) => new Date(now - msAgo).toISOString().slice(0, 10);
 /* ------------------------------------------------------------------ */
 /* Images                                                              */
 /* ------------------------------------------------------------------ */
+/** The reviewed project/post photos: { set: [{ title, license, artist }] } — Commons file titles. */
+const CURATED = JSON.parse(readFileSync(new URL('./demo-images.json', import.meta.url), 'utf8'));
 const IMAGE_SETS = {
-  house: [
-    'modern house Philippines', 'bungalow house Philippines', 'two storey house residential', 'modern residential house exterior', 'house facade Philippines', 'residential house Cebu',
-    'house Quezon City', 'subdivision houses Philippines', 'townhouse Philippines', 'new house exterior', 'detached house modern architecture', 'house Davao', 'house Laguna Philippines', 'duplex house',
-  ],
-  construction: [
-    'house under construction Philippines', 'concrete hollow blocks construction', 'reinforced concrete construction site', 'building construction scaffolding', 'construction site Philippines',
-    'construction workers concrete pouring', 'rebar reinforcement construction', 'formwork concrete construction', 'building under construction Manila', 'house construction site', 'excavator construction site',
-    'concrete mixer truck', 'construction site foundation', 'building frame construction',
-  ],
-  interior: ['modern living room interior', 'modern kitchen interior', 'bedroom interior design', 'dining room interior', 'condominium interior', 'home office interior'],
-  bathroom: ['modern bathroom interior', 'bathroom wall tiles', 'bathroom sink faucet', 'shower room interior', 'bathroom renovation'],
-  roof: ['metal roofing house', 'roof truss construction', 'roofing installation', 'corrugated metal roof', 'roof construction workers', 'house roof gutter'],
-  steel: ['steel gate design', 'welding steel fabrication', 'steel truss structure', 'wrought iron gate', 'steel staircase', 'steel frame building construction'],
-  electrical: ['electrical panel board', 'electrical wiring installation', 'electrician working', 'circuit breaker panel', 'electrical conduit installation', 'electric meter house'],
-  plumbing: ['plumbing pipes installation', 'water pipes plumbing', 'plumber working', 'PVC pipes construction', 'water tank house', 'water pump installation'],
-  paint: ['painted house facade colorful', 'painting wall roller', 'house exterior painting', 'house painter working', 'paint cans brushes', 'freshly painted wall interior'],
-  landscape: ['landscaped garden', 'garden landscape design tropical', 'garden pathway stones', 'tropical garden Philippines', 'backyard garden lawn', 'garden pond landscape'],
-  solar: ['rooftop solar panels house', 'solar panel installation roof', 'solar panels Philippines', 'photovoltaic installation workers', 'solar inverter installation'],
-  glass: ['glass facade building', 'aluminum window frames', 'glass curtain wall', 'sliding glass door', 'glass railing balcony', 'shop front glass'],
-  aircon: ['split air conditioner indoor unit', 'air conditioner outdoor units wall', 'air conditioning installation', 'air conditioner condenser unit', 'HVAC ducting ceiling'],
-  masonry: ['brick wall masonry', 'stone wall masonry', 'plastering wall', 'concrete block wall', 'mason laying blocks', 'stone cladding wall'],
-  carpentry: ['wooden kitchen cabinets', 'woodworking carpentry workshop', 'wooden staircase', 'carpenter working wood', 'wooden door house', 'built-in wardrobe'],
-  tiles: ['ceramic floor tiles', 'tile installation floor', 'mosaic tiles', 'porcelain tiles floor', 'tiler laying tiles', 'tiled terrace floor'],
   cover: [
     'Makati skyline', 'Cebu City skyline', 'Davao City skyline', 'construction crane skyline', 'Bonifacio Global City', 'Ortigas skyline', 'Iloilo City skyline', 'Manila skyline', 'Quezon City skyline',
     'Baguio City view', 'Cagayan de Oro city', 'Bacolod city', 'Tagaytay view', 'Philippines city aerial',
@@ -78,7 +58,7 @@ const IMAGE_SETS = {
   ],
 };
 /** How many photos each set should hold. Houses and construction sites are used by the most members and posts. */
-const TARGET = { house: 85, construction: 85, cover: 36, logo: 64 };
+const TARGET = { cover: 36, logo: 64 };
 const DEFAULT_TARGET = 30;
 const PER_QUERY = { logo: 4, cover: 4 };
 const DEFAULT_PER_QUERY = 9;
@@ -121,15 +101,32 @@ async function download(url, file) {
 /** Downloads each image set once; later runs reuse the files. A set that is too small is downloaded again in full. */
 async function ensureImages() {
   mkdirSync(IMAGE_DIR, { recursive: true });
-  const seenEverywhere = new Set(); // one Commons file is never used by two sets
+  // Project and post photos: only the files listed in scripts/demo-images.json. Every one was picked by eye from
+  // Wikimedia Commons categories of Philippine houses, building sites and trades, so nothing foreign or off-topic
+  // gets in. A trade with no entry there (for example bathrooms) borrows from the other sets.
+  for (const [set, entries] of Object.entries(CURATED)) {
+    const dir = new URL(`${set}/`, IMAGE_DIR);
+    mkdirSync(dir, { recursive: true });
+    let fetched = 0;
+    for (const [n, entry] of entries.entries()) {
+      const file = new URL(`${n}.jpg`, dir);
+      if (existsSync(file)) continue;
+      const url = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(entry.title.replace(/^File:/, ''))}?width=960`;
+      if (await download(url, file)) fetched++;
+      else console.warn(`  could not download ${entry.title}`);
+      await sleep(400);
+    }
+    if (fetched) console.log(`  ${set}: downloaded ${fetched} of ${entries.length}`);
+  }
+  // Profile pictures (tools and equipment) and cover images (Philippine city skylines) still come from a search,
+  // but only when the folder is empty: the files already there have been pruned by hand.
+  const seenEverywhere = new Set();
   for (const [set, queries] of Object.entries(IMAGE_SETS)) {
     const dir = new URL(`${set}/`, IMAGE_DIR);
     const target = TARGET[set] ?? DEFAULT_TARGET;
-    const have = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).length : 0;
-    if (have >= target * 0.8) continue;
-    if (have) rmSync(dir, { recursive: true, force: true });
+    if (existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.jpg'))) continue;
     mkdirSync(dir, { recursive: true });
-    const width = set === 'logo' ? 400 : set === 'cover' ? 1280 : 960;
+    const width = set === 'logo' ? 400 : 1280;
     let n = 0;
     for (const query of queries) {
       if (n >= target) break;
@@ -144,13 +141,13 @@ async function ensureImages() {
       for (const page of pages) {
         const info = page.imageinfo?.[0];
         if (!info || info.mime !== 'image/jpeg' || BAD_TITLE.test(page.title) || seenEverywhere.has(page.title)) continue;
-        if (info.width < (set === 'logo' ? 300 : 900) || (set !== 'logo' && info.width < info.height)) continue; // landscape photos for projects/covers
+        if (info.width < (set === 'logo' ? 300 : 900) || (set !== 'logo' && info.width < info.height)) continue;
         seenEverywhere.add(page.title);
         if (await download(info.thumburl, new URL(`${n}.jpg`, dir))) {
           n++;
           taken++;
         }
-        await new Promise((r) => setTimeout(r, 400));
+        await sleep(400);
         if (taken >= (PER_QUERY[set] ?? DEFAULT_PER_QUERY) || n >= target) break;
       }
     }
@@ -169,9 +166,9 @@ function imageFiles(set) {
   }
   return imageCache.get(set);
 }
-const repeats = { work: 0, other: 0 };
+const repeats = { work: 0 };
 const cursor = new Map();
-const WORK_FALLBACK = ['construction', 'house', 'interior', 'masonry', 'carpentry', 'tiles', 'paint', 'roof', 'steel', 'bathroom', 'landscape', 'glass', 'electrical', 'plumbing', 'aircon', 'solar'];
+const WORK_FALLBACK = ['construction', 'house', 'masonry', 'steel', 'carpentry', 'roof', 'landscape', 'tiles', 'paint', 'glass', 'interior', 'electrical', 'plumbing', 'aircon', 'solar'];
 /**
  * A photo of the set that has not been used yet. When the set runs out, project/post photos take an unused photo
  * from another work set; only when every set is used up does a photo repeat (counted in `repeats`).
@@ -179,15 +176,14 @@ const WORK_FALLBACK = ['construction', 'house', 'interior', 'masonry', 'carpentr
 function nextImage(set) {
   const own = imageFiles(set);
   if (own.unused.length) return own.unused.pop();
-  const work = set !== 'logo' && set !== 'cover';
-  if (work)
-    for (const other of WORK_FALLBACK) {
-      const pool = imageFiles(other);
-      if (pool.unused.length) return pool.unused.pop();
-    }
+  if (set === 'logo' || set === 'cover') return null;
+  for (const other of WORK_FALLBACK) {
+    const pool = imageFiles(other);
+    if (pool.unused.length) return pool.unused.pop();
+  }
   const all = own.all.length ? own.all : imageFiles('construction').all;
   if (!all.length) return null;
-  repeats[work ? 'work' : 'other']++;
+  repeats.work++;
   const i = cursor.get(set) ?? 0;
   cursor.set(set, i + 1);
   return all[i % all.length];
@@ -201,12 +197,12 @@ const insert = (table, row, verb = 'INSERT') => statements.push([`${verb} INTO $
 const run = (sql, ...params) => statements.push([sql, params]);
 const uploads = [];
 /** Queues an R2 upload and returns the key. */
-function image(kind, userId, set) {
-  const bytes = nextImage(set);
+function image(kind, userId, set, given) {
+  const bytes = given ?? nextImage(set);
   if (!bytes) return null;
   const key = `${kind}/${userId}/${KEY_MARK}${randomUUID().slice(8)}.jpg`;
   uploads.push([key, bytes]);
-  return { key, size: bytes.length };
+  return { key, size: bytes.length, bytes };
 }
 
 function hashPassword(password) {
@@ -722,14 +718,18 @@ try {
   const projectsByProfile = new Map();
   const existingProjects = await all(`SELECT pr.id, pr.profile_id AS profileId, pr.title, (SELECT COUNT(*) FROM project_photos ph WHERE ph.project_id = pr.id) AS photos FROM projects pr ORDER BY pr.created_at`);
 
+  const projectPhotoBytes = new Map(); // project id -> the image bytes of its photos
   function addPhotos(projectId, member, set, count) {
     const photos = [];
+    const bytes = [];
+    projectPhotoBytes.set(projectId, bytes);
     for (let i = 0; i < count; i++) {
       const img = image('project', member.userId, i % 3 === 2 ? (TRADE_SET[member.professions[0]]?.[1] ?? set) : set);
       if (!img) break;
       const id = demoId('ph');
       insert('project_photos', { id, project_id: projectId, profile_id: member.profileId, key: img.key, size_bytes: img.size, sort_order: i, created_at: now });
       photos.push(id);
+      bytes.push(img.bytes);
     }
     return photos;
   }
@@ -744,7 +744,7 @@ try {
   for (const member of pros) {
     const set = member.set ?? TRADE_SET[member.professions[0]]?.[0] ?? 'construction';
     const templates = shuffle(PROJECTS[set] ?? PROJECTS.construction);
-    const photoCount = member.premium ? 4 : 2;
+    const photoCount = member.premium ? 3 : 2;
     const mine = existingProjects.filter((p) => p.profileId === member.profileId);
 
     if (member.seeded) {
@@ -843,11 +843,9 @@ try {
     posts.push({ id, author, created });
     insert('posts', { id, profile_id: author.profileId, kind, body, project_id: project?.id ?? null, province: author.province, city: author.city, heart_count: 0, comment_count: 0, status: 'active', created_at: created, updated_at: created });
     const photoSet = { update: author.set ?? TRADE_SET[author.professions[0]]?.[0] ?? 'construction', showcase: author.set ?? TRADE_SET[author.professions[0]]?.[0] ?? 'house', hiring: 'construction', looking_for_work: TRADE_SET[author.professions[0]]?.[0] ?? 'construction', looking_for_contractor: 'house' }[kind];
-    const photoCount = kind === 'showcase' ? between(2, 4) : kind === 'update' ? between(1, 2) : rand() < 0.3 ? 1 : 0;
-    for (let p = 0; p < photoCount; p++) {
-      const img = image('post', author.userId, photoSet);
-      if (img) insert('post_photos', { id: demoId('pph'), post_id: id, profile_id: author.profileId, key: img.key, size_bytes: img.size, sort_order: p, created_at: created });
-    }
+    const fromProject = kind === 'showcase' ? (projectPhotoBytes.get(project?.id) ?? []) : [];
+    const postImages = fromProject.length ? fromProject.map((bytes) => image('post', author.userId, photoSet, bytes)) : kind === 'showcase' || kind === 'update' ? [image('post', author.userId, photoSet)] : [];
+    postImages.filter(Boolean).forEach((img, p) => insert('post_photos', { id: demoId('pph'), post_id: id, profile_id: author.profileId, key: img.key, size_bytes: img.size, sort_order: p, created_at: created }));
     const fans = shuffle(members.filter((m) => m.demo && m.userId !== author.userId)).slice(0, between(0, 14));
     for (const fan of fans) insert('post_hearts', { post_id: id, user_id: fan.userId, created_at: created + between(1, 48) * 3600_000 }, 'INSERT OR IGNORE');
     const commenters = shuffle(members.filter((m) => m.demo && m.userId !== author.userId)).slice(0, between(0, 4));
@@ -864,7 +862,7 @@ try {
   const totals = (await all(`SELECT (SELECT COUNT(*) FROM user WHERE id LIKE 'demo\\_%' ESCAPE '\\') AS members, (SELECT COUNT(*) FROM projects) AS projects, (SELECT COUNT(*) FROM project_photos) AS photos,
     (SELECT COUNT(*) FROM posts) AS posts, (SELECT COUNT(*) FROM reviews) AS reviews, (SELECT COUNT(*) FROM inquiries) AS requests`))[0];
   console.log(`\nDemo data ready (${count} rows written).`);
-  console.log(`  ${uploads.length} images uploaded, ${new Set(uploads.map(([, bytes]) => bytes)).size} different files; project/post photos used more than once: ${repeats.work}; avatars/covers reused: ${repeats.other}`);
+  console.log(`  ${uploads.length} images uploaded, ${new Set(uploads.map(([, bytes]) => bytes)).size} different files; project photos reused across different projects or posts: ${repeats.work} (a showcase post repeating its own project's photos is not counted)`);
   console.log(`  ${totals.members} demo members · ${totals.projects} projects · ${totals.photos} project photos · ${totals.posts} posts · ${totals.reviews} reviews · ${totals.requests} requests`);
   if (!PROD) console.log(`  Demo logins use the password "${DEV_PASSWORD}", e.g. lia-cruz@demo.tibay.test (homeowner), dakila-design-build@demo.tibay.test (Premium contractor).`);
   console.log(`  Remove it all with: ${PROD ? 'node scripts/seed-demo.mjs --production --remove' : 'pnpm db:seed:demo --remove'}`);
