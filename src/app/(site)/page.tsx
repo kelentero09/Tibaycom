@@ -185,10 +185,10 @@ export default async function HomePage() {
             ))}
           </ul>
           {latest.results.length > 0 && (
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {latest.results.slice(0, 6).map((pro) => (
                 <li key={pro.id}>
-                  <ProfessionalCard pro={pro} />
+                  <ProfessionalCard pro={pro} headingLevel="h3" />
                 </li>
               ))}
             </ul>

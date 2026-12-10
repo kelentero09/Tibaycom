@@ -6,13 +6,16 @@ const isProd = process.env.NODE_ENV === 'production';
 // React hydration and Turnstile need inline scripts. PayPal's Subscribe button loads its SDK, frames and images
 // from paypal.com / paypalobjects.com. Everything else is locked to same-origin.
 const paypal = 'https://*.paypal.com https://*.paypalobjects.com';
+// The Meta Pixel (only loaded after a visitor accepts) fetches its script from connect.facebook.net and reports
+// events to www.facebook.com.
+const metaPixel = 'https://www.facebook.com';
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com ${paypal}${isProd ? '' : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://connect.facebook.net ${paypal}${isProd ? '' : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${paypal}`,
+  `img-src 'self' data: blob: ${paypal} ${metaPixel}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${paypal}`,
+  `connect-src 'self' ${paypal} ${metaPixel}`,
   `frame-src https://challenges.cloudflare.com ${paypal}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -34,6 +37,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Images are compressed in the browser and served from R2 by /img — no optimizer needed (keeps costs at zero).
   images: { unoptimized: true },
+  // `radix-ui` re-exports every primitive it has. The app uses four (Slot, Dialog, AlertDialog, DropdownMenu);
+  // this makes the bundler include only those instead of the whole package in every visitor's download.
+  experimental: { optimizePackageImports: ['radix-ui'] },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

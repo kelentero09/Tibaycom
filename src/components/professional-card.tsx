@@ -7,7 +7,8 @@ import { imageUrl } from '@/server/storage';
 import { RatingBadge } from './reviews/stars';
 import { Badge } from './ui/misc';
 
-export function ProfessionalCard({ pro }: { pro: DirectoryCard }) {
+/** `headingLevel` follows the page: a card directly under the page title is an h2, one inside a titled section an h3. */
+export function ProfessionalCard({ pro, headingLevel: Heading = 'h2' }: { pro: DirectoryCard; headingLevel?: 'h2' | 'h3' }) {
   const image = imageUrl(pro.avatarKey ?? pro.logoKey);
   return (
     <Link href={`/p/${pro.username}`} className="card-interactive flex h-full gap-4 rounded-xl border bg-background p-4">
@@ -15,9 +16,9 @@ export function ProfessionalCard({ pro }: { pro: DirectoryCard }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {image ? <img src={image} alt="" loading="lazy" decoding="async" data-fade className="size-full object-cover" /> : pro.businessName[0]?.toUpperCase()}
       </div>
-      <div className="grid min-w-0 content-start gap-1.5">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-1.5">
         {/* The name gets its own line so long business names are not cut off by the rating and badge. */}
-        <h3 className="line-clamp-2 font-semibold leading-snug">{pro.businessName}</h3>
+        <Heading className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-normal">{pro.businessName}</Heading>
         {(pro.rating || pro.isPremium) && (
           <div className="flex flex-wrap items-center gap-2">
             {pro.rating && <RatingBadge average={pro.rating.average} count={pro.rating.count} />}

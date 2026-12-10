@@ -2,10 +2,11 @@
 
 import { useRef, useState } from 'react';
 import { api, errorMessage } from '@/lib/api-client';
-import { Turnstile, type TurnstileHandle } from './turnstile';
+import { CAPTCHA_PENDING_MESSAGE, Turnstile, type TurnstileHandle } from './turnstile';
 import { Button } from './ui/button';
 import { Field, Input, Textarea } from './ui/form';
 import { Alert } from './ui/misc';
+import { FormError } from './ui/form-error';
 
 export function ContactForm({ siteKey }: { siteKey: string }) {
   const [token, setToken] = useState<string | null>(null);
@@ -16,7 +17,7 @@ export function ContactForm({ siteKey }: { siteKey: string }) {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return setError('Please wait for the verification check to finish.');
+    if (!token) return setError(CAPTCHA_PENDING_MESSAGE);
     const form = new FormData(event.currentTarget);
     setLoading(true);
     setError(null);
@@ -34,7 +35,7 @@ export function ContactForm({ siteKey }: { siteKey: string }) {
   if (sent) return <Alert variant="success">Thanks — your message was sent. We usually reply within two business days.</Alert>;
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
-      {error && <Alert variant="destructive">{error}</Alert>}
+      <FormError message={error} />
       <Field label="Name" htmlFor="ct-name" required>
         <Input id="ct-name" name="name" required maxLength={80} autoComplete="name" />
       </Field>

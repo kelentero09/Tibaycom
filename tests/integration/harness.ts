@@ -103,6 +103,12 @@ export function installFetchMock() {
         const genuine = body.webhook_id === PAYPAL.webhookId && body.transmission_sig === `signed:${body.webhook_event?.id}`;
         return json({ verification_status: genuine ? 'SUCCESS' : 'FAILURE' });
       }
+      const planMatch = path.match(/^\/v1\/billing\/plans\/([^/]+)$/);
+      if (planMatch) {
+        const value = planMatch[1] === PAYPAL.monthly ? '399.00' : planMatch[1] === PAYPAL.annual ? '3990.00' : null;
+        if (!value) return json({ message: 'The specified resource does not exist.' }, 404);
+        return json({ id: planMatch[1], billing_cycles: [{ tenure_type: 'REGULAR', sequence: 1, pricing_scheme: { fixed_price: { value, currency_code: 'PHP' } } }] });
+      }
       const match = path.match(/^\/v1\/billing\/subscriptions\/([^/]+)(\/cancel)?$/);
       const subscription = match && outbound.paypalSubscriptions.get(decodeURIComponent(match[1]!));
       if (!match || !subscription) return json({ message: 'The specified resource does not exist.' }, 404);

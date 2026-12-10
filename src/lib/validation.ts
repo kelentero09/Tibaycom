@@ -65,10 +65,10 @@ const professions = z
   .transform((list) => [...new Map(list.map((p) => [p.toLowerCase(), p])).values()]);
 
 const location = {
-  province: z.string().refine((p) => p in LOCATIONS, 'Choose a province'),
+  province: z.string().refine((p) => Object.hasOwn(LOCATIONS, p), 'Choose a province'),
   city: z.string().min(1, 'Choose a city or municipality'),
 };
-const cityMatchesProvince = (v: { province: string; city: string }) => LOCATIONS[v.province]?.includes(v.city) ?? false;
+const cityMatchesProvince = (v: { province: string; city: string }) => (Object.hasOwn(LOCATIONS, v.province) && LOCATIONS[v.province]?.includes(v.city)) || false;
 const cityIssue = { path: ['city'], message: 'Choose a city or municipality in the selected province' };
 
 export const onboardingSchema = z
@@ -86,7 +86,7 @@ export const profileUpdateSchema = z
     services: z.array(text(60).pipe(z.string().min(1))).max(15, 'List up to 15 services'),
     yearsExperience: z.number().int().min(0).max(70).nullable(),
     ...location,
-    serviceAreas: z.array(z.string()).max(15).refine((list) => list.every((p) => p in LOCATIONS), 'Unknown province'),
+    serviceAreas: z.array(z.string()).max(15).refine((list) => list.every((p) => Object.hasOwn(LOCATIONS, p)), 'Unknown province'),
     phone: phPhone,
     contactEmail: z.union([z.literal(''), z.email('Enter a valid email').max(120)]),
     facebookUrl: httpsUrl(['facebook.com', 'fb.com'], 'Facebook'),
@@ -135,7 +135,7 @@ export const commentSchema = z.object({
 
 export const feedQuerySchema = z.object({
   kind: z.enum(POST_KIND_VALUES).optional().catch(undefined),
-  province: z.string().refine((p) => p in LOCATIONS).optional().catch(undefined),
+  province: z.string().refine((p) => Object.hasOwn(LOCATIONS, p)).optional().catch(undefined),
   /** Cursor: created_at (ms) of the last post on the previous page. */
   before: z.coerce.number().int().positive().optional().catch(undefined),
 });
@@ -189,11 +189,12 @@ export const contactFormSchema = z.object({
 });
 
 export const directoryQuerySchema = z.object({
-  q: z.string().trim().max(60).optional(),
+  // Every field falls back instead of throwing: this parses a hand-editable URL, and a bad value must not crash the page.
+  q: z.string().trim().max(60).optional().catch(undefined),
   profession: z.string().refine(isProfession).optional().catch(undefined),
-  specialization: z.string().max(60).optional(),
-  province: z.string().refine((p) => p in LOCATIONS).optional().catch(undefined),
-  city: z.string().max(80).optional(),
+  specialization: z.string().max(60).optional().catch(undefined),
+  province: z.string().refine((p) => Object.hasOwn(LOCATIONS, p)).optional().catch(undefined),
+  city: z.string().max(80).optional().catch(undefined),
   intent: z.enum(INTENTS).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(500).catch(1),
 });

@@ -151,8 +151,13 @@ export async function upsertReview(username: string, authorUserId: string, input
 
 /** The review's author removes it. */
 export async function deleteOwnReview(reviewId: string, userId: string) {
-  const deleted = await getDb().delete(reviews).where(and(eq(reviews.id, reviewId), eq(reviews.authorUserId, userId))).returning({ id: reviews.id });
-  if (!deleted.length) throw new ApiError(404, 'Review not found.');
+  // A review hidden by a moderator stays on record: deleting it would let its author post the same thing again as a
+  // fresh, visible review and undo the moderation decision.
+  const deleted = await getDb().delete(reviews).where(and(eq(reviews.id, reviewId), eq(reviews.authorUserId, userId), eq(reviews.status, 'active'))).returning({ id: reviews.id });
+  if (deleted.length) return;
+  const hidden = await getDb().select({ id: reviews.id }).from(reviews).where(and(eq(reviews.id, reviewId), eq(reviews.authorUserId, userId))).get();
+  if (hidden) throw new ApiError(403, 'This review was hidden by our moderators and cannot be removed or replaced. Contact us if you think that was a mistake.', 'review_hidden');
+  throw new ApiError(404, 'Review not found.');
 }
 
 /** The reviewed professional answers publicly (empty body removes the reply). */

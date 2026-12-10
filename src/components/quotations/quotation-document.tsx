@@ -11,7 +11,7 @@ const formatDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateStri
 export function QuotationDocumentView({ document, branding }: { document: QuotationDocument; branding: QuotationBranding }) {
   const totals = calculateQuotation(document);
   return (
-    <article className="grid gap-6 rounded-xl border bg-background p-5 shadow-card sm:p-8" aria-label={`Quotation ${document.number}`}>
+    <article className="grid gap-6 rounded-xl border bg-background p-5 shadow-card sm:p-8 print:rounded-none print:border-0 print:p-0 print:shadow-none" aria-label={`Quotation ${document.number}`}>
       <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:justify-between">
         <div className="flex items-start gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -22,7 +22,7 @@ export function QuotationDocumentView({ document, branding }: { document: Quotat
           </div>
         </div>
         <div className="sm:text-right">
-          <p className="text-xl font-semibold tracking-wide">QUOTATION</p>
+          <h1 className="font-sans text-xl font-semibold tracking-wide">QUOTATION</h1>
           <p className="text-sm text-muted-foreground">No. {document.number}</p>
           <p className="text-sm text-muted-foreground">Date: {formatDate(document.issueDate)}</p>
           <p className="text-sm text-muted-foreground">Valid until: {formatDate(document.validUntil)}</p>

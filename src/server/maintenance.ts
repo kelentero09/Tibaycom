@@ -4,6 +4,7 @@ import { reportProblem } from './alerts';
 import { audit } from './audit';
 import { runSubscriptionMaintenance } from './billing';
 import { getDb, getEnv, schema } from './db';
+import { currentPeriod } from './entitlements';
 
 const CURSOR_KEY = 'r2_cleanup_cursor';
 const ORPHAN_GRACE_MS = 24 * 3600_000;
@@ -24,8 +25,8 @@ export async function cleanupOrphanedImages(pageSize = 500) {
   const cutoff = Date.now() - ORPHAN_GRACE_MS;
   const candidates = listing.objects.filter((o) => o.uploaded.getTime() < cutoff).map((o) => o.key);
   const referenced = new Set<string>();
-  // D1 allows 100 bound parameters per statement.
-  for (const keys of chunk(candidates, 90)) {
+  // D1 allows 100 bound parameters per statement, and the profiles query below binds every key three times.
+  for (const keys of chunk(candidates, 30)) {
     const [photos, postPhotos, profiles] = await Promise.all([
       db.select({ key: schema.projectPhotos.key }).from(schema.projectPhotos).where(inArray(schema.projectPhotos.key, keys)),
       db.select({ key: schema.postPhotos.key }).from(schema.postPhotos).where(inArray(schema.postPhotos.key, keys)),
@@ -60,6 +61,10 @@ async function pruneExpiredRows(now = Date.now()) {
     // Retention counts from the last message, so an active conversation is never cut off mid-way.
     db.delete(schema.inquiries).where(lt(sql`COALESCE(${schema.inquiries.lastMessageAt}, ${schema.inquiries.createdAt})`, now - INQUIRY_RETENTION_DAYS * 86_400_000)),
     db.delete(schema.notifications).where(lt(schema.notifications.createdAt, new Date(now - NOTIFICATION_RETENTION_DAYS * 86_400_000))),
+    // Usage counters are one row per member per day (posts, comments) or month (quotations). Only the current
+    // period is ever read, so anything from before the previous month is dead weight. Periods sort as text:
+    // '2026-09-30' and '2026-09' both come before '2026-10'.
+    db.delete(schema.usageCounters).where(lt(schema.usageCounters.period, currentPeriod(new Date(now - 62 * 86_400_000)))),
   ]);
 }
 

@@ -12,6 +12,7 @@ import {
   PAYPAL_GRACE_MS,
   cancelPaypalSubscription,
   getPaypalConfig,
+  getPaypalPlanPrice,
   getPaypalSubscription,
   isPaypalSubscriptionId,
   paypalCentavos,
@@ -75,8 +76,16 @@ export async function syncPaypalSubscription(remote: PaypalSubscription, source:
   if (!last?.amount || amount <= 0) return 'pending'; // approved, but no money has moved yet
   if (last.amount.currency_code !== 'PHP') return reject('currency_mismatch');
 
-  const account = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).get();
-  if (!account) return reject('unknown_user');
+  const account = await db.select({ email: users.email, banned: users.banned }).from(users).where(eq(users.id, userId)).get();
+  if (!account) {
+    // Money is still being taken for an account that no longer exists (deleted without the subscription being cancelled).
+    await reportProblem('payment_rejected', `PayPal subscription ${remote.id} is charging for an account that no longer exists. Cancel it in the PayPal dashboard and refund the customer.`);
+    return reject('unknown_user');
+  }
+  if (account.banned) {
+    await reportProblem('payment_rejected', `PayPal subscription ${remote.id} belongs to a banned account (${userId}). Cancel it in the PayPal dashboard and refund the customer.`);
+    return reject('banned_user');
+  }
 
   const now = Date.now();
   const paidAt = last.time ? Date.parse(last.time) : now;
@@ -85,8 +94,34 @@ export async function syncPaypalSubscription(remote: PaypalSubscription, source:
   if (periodEnd <= now) return 'pending'; // a renewal charge is overdue: nothing new has been paid for
 
   const previous = await db.select({ linked: subscriptions.providerSubscriptionId }).from(subscriptions).where(eq(subscriptions.userId, userId)).get();
-  if (previous?.linked && previous.linked !== remote.id)
-    await reportProblem('payment_duplicate', `User ${userId} now has two PayPal subscriptions (${previous.linked} and ${remote.id}). Cancel and refund the older one in the PayPal dashboard.`);
+  if (previous?.linked !== remote.id) {
+    // First time this subscription is seen for the account. The subscription is created in the buyer's browser, so
+    // nothing about it is trusted until PayPal's own records agree with our plan: the amount charged must not be
+    // below the plan price (renewals of an already-linked subscription are not re-checked, so a later price change
+    // on the plan does not cut off existing subscribers).
+    const planPrice = await getPaypalPlanPrice(remote.plan_id!);
+    if (planPrice === null) await reportProblem('payment_rejected', `Could not read the price of PayPal plan ${remote.plan_id}; payments on it are being accepted without a price check.`);
+    else if (amount < planPrice) {
+      await reportProblem('payment_rejected', `PayPal subscription ${remote.id} paid ${formatPHP(amount)} but the plan price is ${formatPHP(planPrice)}. Premium was not granted; cancel and refund it in the PayPal dashboard.`);
+      return reject('amount_mismatch');
+    }
+    if (previous?.linked) {
+      // The account already has a subscription. If that one is still charging, the newcomer is a duplicate (a double
+      // click, or someone else paying with this account's id): keep the existing link and stop the new one.
+      const existing = await getPaypalSubscription(previous.linked).catch(() => null);
+      if (existing?.status === 'ACTIVE') {
+        const stopped = await cancelPaypalSubscription(remote.id, 'Duplicate subscription').then(
+          () => true,
+          () => false,
+        );
+        await reportProblem(
+          'payment_duplicate',
+          `User ${userId} already has PayPal subscription ${previous.linked}; a second one (${remote.id}) was paid for. ${stopped ? 'The second one was cancelled automatically' : 'The second one could NOT be cancelled — cancel it in the PayPal dashboard'}; refund its payment.`,
+        );
+        return reject('duplicate_subscription');
+      }
+    }
+  }
 
   // Three single-statement steps, each atomic. Concurrent deliveries (webhook retries racing the browser) can interleave
   // freely: exactly one of them creates or links the row — and so sends the welcome email — and the end date only ever
@@ -205,15 +240,26 @@ export async function recordPaypalRefund(refund: PaypalRefund, options: { full?:
     await reportProblem('payment_refund_unknown', `Refund event for payment ${row.id} carried no refund amount; check it in the PayPal dashboard.`);
     return;
   }
-  await applyRefund(row, Math.min(row.amount, row.refundedAmount + amount));
+  // Each refund is counted once, whatever the delivery order or overlap: the refund's own id is claimed atomically
+  // before its amount is added, so two deliveries of one partial refund can never add up to a "full" refund.
+  const db = getDb();
+  const claimId = `refund:${refund.id}`;
+  const claimed = await db.insert(schema.webhookEvents).values({ id: claimId, type: 'refund.applied' }).onConflictDoNothing().returning({ id: schema.webhookEvents.id });
+  if (!claimed.length) return;
+  try {
+    const updated = await db.all<{ refunded: number }>(sql`UPDATE payments SET refunded_amount = MIN(amount, refunded_amount + ${amount}) WHERE id = ${row.id} RETURNING refunded_amount AS refunded`);
+    await applyRefund(row, updated[0]?.refunded ?? row.refundedAmount);
+  } catch (error) {
+    await db.delete(schema.webhookEvents).where(eq(schema.webhookEvents.id, claimId));
+    throw error;
+  }
 }
 
-/** Records the running refund total; a full refund of the current period removes Premium immediately and stops future charges. */
+/** `refunded` is the running total already stored; a full refund of the current period removes Premium immediately and stops future charges. */
 async function applyRefund(row: PaymentRow, refunded: number) {
-  if (refunded <= row.refundedAmount) return; // already recorded
   const db = getDb();
   const full = refunded >= row.amount;
-  await db.update(payments).set({ refundedAmount: refunded, status: full ? 'refunded' : row.status, updatedAt: new Date() }).where(eq(payments.id, row.id));
+  await db.update(payments).set({ status: full ? 'refunded' : row.status, updatedAt: new Date() }).where(eq(payments.id, row.id));
   if (full && row.periodEnd && row.userId) {
     const subscription = await db.select().from(subscriptions).where(eq(subscriptions.userId, row.userId)).get();
     // Only roll back when this payment is what currently grants access.
@@ -257,28 +303,71 @@ export async function setCancelAtPeriodEnd(userId: string, cancel: boolean, ip: 
   await audit({ actorId: userId, actorType: 'user', action: cancel ? 'subscription.cancelled' : 'subscription.resumed', targetType: 'subscription', targetId: subscription.id, metadata: paypalId ? { paypalSubscriptionId: paypalId } : undefined, ip });
 }
 
+/**
+ * Stops PayPal from charging an account again and unlinks the subscription. Used whenever Tibay itself ends someone's
+ * Premium or their account (deletion, admin revoke, ban): without it PayPal keeps billing for something we took away.
+ * Throws when PayPal cannot be reached — the caller decides whether that blocks the action.
+ * Returns the PayPal subscription id that was cancelled, or null when there was nothing to cancel.
+ */
+export async function stopPaypalBilling(userId: string, reason: string): Promise<string | null> {
+  const db = getDb();
+  const subscription = await db.select({ id: subscriptions.id, paypalId: subscriptions.providerSubscriptionId }).from(subscriptions).where(eq(subscriptions.userId, userId)).get();
+  if (!subscription?.paypalId) return null;
+  await cancelPaypalSubscription(subscription.paypalId, reason);
+  await db.update(subscriptions).set({ providerSubscriptionId: null, cancelAtPeriodEnd: true, updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
+  return subscription.paypalId;
+}
+
 /** Daily sweep: mark lapsed subscriptions expired (automatic downgrade) and send ending-soon reminders. */
 export async function runSubscriptionMaintenance(now = new Date()) {
   const db = getDb();
   const env = getEnv();
   const config = await getPlanConfig();
 
+  // A renewal webhook can be lost. Before telling a paying member that Premium has ended, ask PayPal: if the renewal
+  // was paid, the sync moves the period forward and the row is no longer lapsed.
+  const lapsedLinked = await db
+    .select({ userId: subscriptions.userId, paypalId: subscriptions.providerSubscriptionId })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.status, 'active'), sql`${subscriptions.currentPeriodEnd} <= ${now.getTime()}`, sql`${subscriptions.providerSubscriptionId} IS NOT NULL`))
+    .limit(50);
+  const unconfirmed: string[] = [];
+  for (const row of lapsedLinked) {
+    try {
+      await syncPaypalSubscription(await getPaypalSubscription(row.paypalId!), 'webhook');
+    } catch (error) {
+      unconfirmed.push(row.userId); // PayPal unreachable: do not announce an ending we could not confirm
+      await reportProblem('maintenance', `Could not check PayPal subscription ${row.paypalId} before expiring it: ${String(error).slice(0, 200)}`);
+    }
+  }
+
   const expired = await db
     .update(subscriptions)
     .set({ status: 'expired', updatedAt: now })
-    .where(and(eq(subscriptions.status, 'active'), sql`${subscriptions.currentPeriodEnd} <= ${now.getTime()}`))
+    .where(
+      and(
+        eq(subscriptions.status, 'active'),
+        sql`${subscriptions.currentPeriodEnd} <= ${now.getTime()}`,
+        unconfirmed.length ? sql`${subscriptions.userId} NOT IN (${sql.join(unconfirmed.map((id) => sql`${id}`), sql`, `)})` : undefined,
+      ),
+    )
     .returning({ userId: subscriptions.userId, id: subscriptions.id });
   for (const sub of expired) {
-    await audit({ actorId: sub.userId, actorType: 'system', action: 'subscription.expired', targetType: 'subscription', targetId: sub.id });
-    const account = await db.select({ email: users.email }).from(users).where(eq(users.id, sub.userId)).get();
-    if (account)
-      await sendEmail({
-        to: account.email,
-        subject: 'Your Tibay Premium has ended',
-        heading: 'Your account is now on the Free plan',
-        paragraphs: ['Your Premium period has ended. Nothing was deleted — projects and photos above the Free limits are hidden until you subscribe again.'],
-        action: { label: 'Subscribe to Premium', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
-      });
+    // One member's failure (a bad address, the mail provider down) must not stop the rest of the sweep.
+    try {
+      await audit({ actorId: sub.userId, actorType: 'system', action: 'subscription.expired', targetType: 'subscription', targetId: sub.id });
+      const account = await db.select({ email: users.email }).from(users).where(eq(users.id, sub.userId)).get();
+      if (account)
+        await sendEmail({
+          to: account.email,
+          subject: 'Your Tibay Premium has ended',
+          heading: 'Your account is now on the Free plan',
+          paragraphs: ['Your Premium period has ended. Nothing was deleted — projects and photos above the Free limits are hidden until you subscribe again.'],
+          action: { label: 'Subscribe to Premium', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
+        });
+    } catch (error) {
+      console.error('[billing] expiry notice failed', sub.id, error);
+    }
   }
 
   // Reminders are for periods that will NOT renew by themselves; PayPal-backed subscriptions are charged automatically.

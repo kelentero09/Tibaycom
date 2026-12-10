@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { calculateQuotation, type QuotationInput } from '@/lib/quotation';
 import { getDb, newId, schema } from './db';
 import { consumeQuota, currentPeriod, getEntitlements, refundQuota, type Entitlements } from './entitlements';
@@ -40,7 +40,21 @@ export async function listQuotations(userId: string) {
     getQuotaUsage(userId),
     db.$count(quotations, eq(quotations.userId, userId)),
   ]);
-  return { rows, used, entitlements, lockedCount: Math.max(0, total - rows.length) };
+  // "Locked" means outside what the plan can open — not merely beyond the 200 rows listed here.
+  const locked = entitlements.limits.quotationHistory ? [] : await db
+    .select({ id: quotations.id, number: quotations.number, clientName: quotations.clientName, shared: sql<number>`${quotations.shareToken} IS NOT NULL` })
+    .from(quotations)
+    .where(and(eq(quotations.userId, userId), lt(quotations.createdAt, periodStart())))
+    .orderBy(desc(quotations.createdAt))
+    .limit(200);
+  return {
+    rows,
+    used,
+    entitlements,
+    lockedCount: entitlements.limits.quotationHistory ? 0 : Math.max(locked.length, total - rows.length),
+    /** Locked quotations whose client link still works: the owner must be able to switch those off or delete them. */
+    lockedShared: locked.filter((q) => !!q.shared).map(({ id, number, clientName }) => ({ id, number, clientName })),
+  };
 }
 
 /** Loads one quotation the caller owns AND may access on their current plan. */
@@ -124,7 +138,13 @@ const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 /** Enables or disables the public read-only link. Re-enabling always issues a NEW token, so an old link can be revoked for good. */
 export async function setQuotationSharing(userId: string, id: string, enabled: boolean) {
-  await getQuotation(userId, id); // ownership + plan access
+  // Turning a link ON needs access to the quotation on the current plan. Turning it OFF never does: a member must
+  // always be able to withdraw a document they sent, including one their plan no longer lets them open.
+  if (enabled) await getQuotation(userId, id);
+  else {
+    const owned = await getDb().select({ id: quotations.id }).from(quotations).where(and(eq(quotations.id, id), eq(quotations.userId, userId))).get();
+    if (!owned) throw new ApiError(404, 'Quotation not found.');
+  }
   const token = enabled ? Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url') : null;
   await getDb().update(quotations).set({ shareToken: token, updatedAt: new Date() }).where(and(eq(quotations.id, id), eq(quotations.userId, userId)));
   return { shareToken: token };

@@ -2,8 +2,10 @@ import 'server-only';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { planConfigSchema } from '@/lib/plans';
+import { reportProblem } from '../alerts';
 import { audit } from '../audit';
 import type { SessionUser } from '../auth';
+import { stopPaypalBilling } from '../billing';
 import { getDb, newId, schema } from '../db';
 import { PLAN_SETTINGS_KEY } from '../entitlements';
 import { ApiError } from '../http';
@@ -32,7 +34,7 @@ export const adminActionSchemas = {
 } as const;
 
 export type AdminAction = keyof typeof adminActionSchemas;
-export const isAdminAction = (value: string): value is AdminAction => value in adminActionSchemas;
+export const isAdminAction = (value: string): value is AdminAction => Object.hasOwn(adminActionSchemas, value);
 
 type Ctx = { admin: SessionUser; ip: string };
 type Handlers = { [K in AdminAction]: (input: z.infer<(typeof adminActionSchemas)[K]>, ctx: Ctx) => Promise<{ targetType: string; targetId: string; metadata?: Record<string, unknown> }> };
@@ -52,7 +54,14 @@ const handlers: Handlers = {
       db.delete(schema.session).where(eq(schema.session.userId, userId)), // sign out everywhere, immediately
       db.update(schema.profiles).set({ status: 'suspended', updatedAt: new Date() }).where(eq(schema.profiles.userId, userId)),
     ]);
-    return { targetType: 'user', targetId: userId, metadata: { reason, profileWasActive } };
+    // A banned member must not keep being charged. The ban itself never waits on PayPal.
+    let paypalCancelled: string | null = null;
+    try {
+      paypalCancelled = await stopPaypalBilling(userId, 'Account closed by Tibay');
+    } catch (error) {
+      await reportProblem('payment_duplicate', `User ${userId} was banned but their PayPal subscription could not be cancelled (${String(error).slice(0, 200)}). Cancel it in the PayPal dashboard or they will be charged again.`);
+    }
+    return { targetType: 'user', targetId: userId, metadata: { reason, profileWasActive, paypalCancelled } };
   },
   'user.unban': async ({ userId }) => {
     const db = getDb();
@@ -124,13 +133,22 @@ const handlers: Handlers = {
     return { targetType: 'user', targetId: userId, metadata: { days } };
   },
   'subscription.revoke': async ({ userId }) => {
+    // Stop the charges first: a revoke that leaves PayPal billing would take money for nothing, and the next renewal
+    // would switch Premium back on.
+    let paypalCancelled: string | null;
+    try {
+      paypalCancelled = await stopPaypalBilling(userId, 'Premium removed by Tibay');
+    } catch (error) {
+      console.error('[admin] PayPal cancellation failed', error);
+      throw new ApiError(502, 'PayPal could not be reached to stop this member’s payments, so nothing was changed. Try again, or cancel the subscription in the PayPal dashboard first.');
+    }
     const updated = await getDb()
       .update(schema.subscriptions)
       .set({ status: 'revoked', currentPeriodEnd: new Date(), updatedAt: new Date() })
       .where(and(eq(schema.subscriptions.userId, userId), eq(schema.subscriptions.status, 'active')))
       .returning({ id: schema.subscriptions.id });
     if (!updated.length) throw new ApiError(404, 'No active subscription for this user.');
-    return { targetType: 'user', targetId: userId };
+    return { targetType: 'user', targetId: userId, metadata: { paypalCancelled } };
   },
   'alert.test': async (_input, { admin }) => {
     const { reportProblem } = await import('../alerts');

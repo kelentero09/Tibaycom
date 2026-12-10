@@ -8,7 +8,7 @@ import { LocationFields } from './location-fields';
 import { ProfessionPicker } from './profession-picker';
 import { Button } from './ui/button';
 import { Field, Input } from './ui/form';
-import { Alert } from './ui/misc';
+import { FormError } from './ui/form-error';
 
 const slugify = (value: string) =>
   value
@@ -46,7 +46,7 @@ export function OnboardingForm({ defaultName, siteHost }: { defaultName: string;
 
   return (
     <form onSubmit={submit} className="grid gap-5" noValidate>
-      {error && <Alert variant="destructive">{error}</Alert>}
+      <FormError message={error} />
       <IntentPicker value={intent} onChange={setIntent} idPrefix="ob-intent" />
       <Field label={homeowner ? 'Your name' : 'Business or display name'} htmlFor="businessName" required>
         <Input

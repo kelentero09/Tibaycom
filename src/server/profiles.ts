@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { and, asc, desc, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import type { DirectoryQuery } from '@/lib/validation';
 import { getDb, schema } from './db';
@@ -11,9 +12,8 @@ const { profiles, profileProfessions, profileSpecializations, projects, projectP
 export type ProfileRow = typeof profiles.$inferSelect;
 export const DIRECTORY_PAGE_SIZE = 12;
 
-export async function getProfileByUserId(userId: string) {
-  return getDb().select().from(profiles).where(eq(profiles.userId, userId)).get();
-}
+/** Deduplicated within one page render: the header and the page itself both need the viewer's profile. */
+export const getProfileByUserId = cache(async (userId: string) => getDb().select().from(profiles).where(eq(profiles.userId, userId)).get());
 
 /** Resource-ownership gate used by every mutation: resolves the caller's own profile or fails. */
 export async function requireOwnProfile(userId: string) {
@@ -88,7 +88,7 @@ export type FullProfile = {
 
 /**
  * Loads a profile for display. Visitors only ever receive what the owner's *current* plan allows
- * (oldest projects first, photos capped per project, no cover on Free) — a lapsed Premium loses the extras without data loss.
+ * (the newest projects up to the plan limit, photos capped per project, no cover on Free) — a lapsed Premium loses the extras without data loss.
  * `preview` lets the owner see exactly that visitor view of their own page.
  */
 export async function getFullProfile(username: string, viewerId: string | null, viewerIsAdmin = false, preview = false): Promise<(FullProfile & { isOwner: boolean }) | null> {
@@ -102,7 +102,10 @@ export async function getFullProfile(username: string, viewerId: string | null, 
   let visible = allProjects;
   if (asVisitor) {
     const perProject = entitlements.limits.photosPerProject;
-    visible = allProjects.slice(0, entitlements.limits.projects).map((p) => ({ ...p, photos: p.photos.slice(0, perProject) }));
+    const limit = entitlements.limits.projects;
+    // Over the plan limit (a lapsed Premium), visitors see the most recently added projects, still listed oldest first.
+    const shown = limit === null ? allProjects : limit === 0 ? [] : allProjects.slice(-limit);
+    visible = shown.map((p) => ({ ...p, photos: p.photos.slice(0, perProject) }));
   }
   return {
     profile: asVisitor && !entitlements.limits.customCoverPhoto ? { ...profile, coverKey: null } : profile,
@@ -110,7 +113,7 @@ export async function getFullProfile(username: string, viewerId: string | null, 
     specializations: tags.specializations.get(profile.id) ?? [],
     projects: visible,
     entitlements,
-    hiddenProjectCount: Math.max(0, allProjects.length - entitlements.limits.projects),
+    hiddenProjectCount: entitlements.limits.projects === null ? 0 : Math.max(0, allProjects.length - entitlements.limits.projects),
     isOwner,
   };
 }
@@ -201,9 +204,7 @@ export function tagStatements(profileId: string, professions: string[], speciali
 
 export type InquiryRow = typeof schema.inquiries.$inferSelect;
 
-export async function countNewInquiries(profileId: string) {
-  return getDb().$count(schema.inquiries, and(eq(schema.inquiries.profileId, profileId), eq(schema.inquiries.status, 'new')));
-}
+export const countNewInquiries = cache(async (profileId: string) => getDb().$count(schema.inquiries, and(eq(schema.inquiries.profileId, profileId), eq(schema.inquiries.status, 'new'))));
 
 export async function listInquiries(profileId: string, archived: boolean): Promise<InquiryRow[]> {
   const status = archived ? eq(schema.inquiries.status, 'archived') : sql`${schema.inquiries.status} != 'archived'`;

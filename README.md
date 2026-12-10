@@ -3,7 +3,7 @@
 A lightweight, mobile-first SaaS for the Philippine construction industry. Contractors, architects, engineers and skilled workers get a public profile with a project portfolio, a quotation maker with PDF export, and a place in a searchable directory. Clients browse and contact professionals without registering.
 
 - **Free:** profile, directory listing, QR code, requests inbox, 2 projects, 2 photos per project, 2 quotations a month
-- **Premium (₱399 / month or ₱3,990 / year — saves ₱798):** 50 projects, 10 photos per project, unlimited quotations, branded quotations, quotation history, custom cover photo, no platform branding
+- **Premium (₱399 / month or ₱3,990 / year — saves ₱798):** unlimited projects, 10 photos per project, unlimited quotations, branded quotations, quotation history, custom cover photo, no platform branding
 
 Also included: sign-in with Google (and Facebook when configured), English / Filipino interface, shareable quotation links, and owner alerts when emails or payments fail. Prices and limits are editable in `/admin/settings`.
 
@@ -69,16 +69,17 @@ Local behaviour without external keys:
 | `pnpm test:e2e` | Playwright against the built Worker (run `pnpm build:worker` and `pnpm e2e:prepare` first) |
 | `node scripts/smoke.mjs` / `node scripts/smoke-admin.mjs` | HTTP smoke tests against `pnpm e2e:serve` |
 | `pnpm db:generate` | Create a migration after editing the schema |
-| `pnpm db:migrate:local` / `pnpm db:migrate:remote` | Apply migrations |
+| `pnpm db:migrate:local` / `pnpm db:migrate:production` | Apply migrations (local database / live site) |
 | `pnpm db:seed` | **Replace everything** in your local dev database with demo data |
 | `pnpm admin:promote <email> [--remote]` | Make an existing verified account a Super Admin |
 | `node scripts/analyze-bundle.mjs` | Show what is in the Worker bundle |
 | `node scripts/fetch-psgc.mjs` | Refresh the province / city list from the PSGC |
-| `pnpm deploy` | Build and deploy to Cloudflare — **see DEPLOYMENT.md first** |
+| `pnpm deploy:production` | Build and deploy the live site to Cloudflare — **see DEPLOYMENT.md first** |
+| `pnpm check:bundle` | After a Worker build: compressed size against the Workers limit, and a check that no secrets were bundled |
 
 ## Project status
 
-All modules in the specification are implemented and verified locally (lint, typecheck, 141 unit/integration tests, 20 browser tests, and smoke tests against the built Worker). Nothing has been deployed and no PayPal credentials are configured (`wrangler.jsonc` already names the two live PayPal plan ids). Read the *Before going live* list in [PROJECT_PLAN.md](PROJECT_PLAN.md).
+All modules in the specification are implemented and verified locally (lint, typecheck, 205 unit/integration tests, 30 browser tests, and smoke tests against the built Worker). Nothing has been deployed and no PayPal credentials are configured (`wrangler.jsonc` already names the two live PayPal plan ids). Read the *Before going live* list in [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Windows notes
 

@@ -115,6 +115,26 @@ export async function getPaypalSubscription(id: string): Promise<PaypalSubscript
   return subscription;
 }
 
+type PaypalPlan = { billing_cycles?: { tenure_type?: string; pricing_scheme?: { fixed_price?: { value?: string; currency_code?: string } } }[] };
+const planPrices = new Map<string, { centavos: number; expiresAt: number }>();
+
+/**
+ * The regular price of one of our plans, in centavos, as PayPal has it. Used to refuse a subscription whose first
+ * payment is lower than the plan (a price override passed when the subscription was created in the browser).
+ * Returns null when the plan has no fixed regular price to compare against.
+ */
+export async function getPaypalPlanPrice(planId: string): Promise<number | null> {
+  const key = `${getPaypalConfig()?.api}|${planId}`;
+  const cached = planPrices.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.centavos;
+  const plan = await request<PaypalPlan>(`/v1/billing/plans/${encodeURIComponent(planId)}`, { method: 'GET' });
+  const regular = plan?.billing_cycles?.find((cycle) => cycle.tenure_type === 'REGULAR')?.pricing_scheme?.fixed_price;
+  const centavos = regular?.currency_code === 'PHP' ? paypalCentavos(regular.value) : 0;
+  if (centavos <= 0) return null;
+  planPrices.set(key, { centavos, expiresAt: Date.now() + 10 * 60_000 });
+  return centavos;
+}
+
 /** Stops future charges. Cancelling an already-cancelled subscription is treated as success. */
 export async function cancelPaypalSubscription(id: string, reason: string) {
   try {

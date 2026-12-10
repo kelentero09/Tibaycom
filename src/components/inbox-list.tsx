@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowLeft, Check, CheckCheck, FileText, Mail, MailOpen, MessagesSquare, Phone, Search, Send, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Check, CheckCheck, FileText, Mail, MailOpen, MessagesSquare, MoreVertical, Phone, Search, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { ConfirmDialog } from './ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown';
 import { Input, Textarea } from './ui/form';
 
 export type InboxMessage = { id: string; sender: 'pro' | 'client'; body: string; createdAt: number };
@@ -63,7 +64,9 @@ export function InboxList({ items, now, archived, initialId }: { items: InboxIte
   const [selectedId, setSelectedId] = useState<string | null>(initialId && items.some((i) => i.id === initialId) ? initialId : null);
   const [query, setQuery] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [openedLocally, setOpenedLocally] = useState<Set<string>>(new Set());
+  // Conversations read during this visit, with the time of the newest message seen. A later reply from the client
+  // is newer than that, so the conversation shows as unread again instead of staying quietly "read".
+  const [openedLocally, setOpenedLocally] = useState<Map<string, number>>(new Map());
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<InboxItem | null>(null);
 
@@ -72,7 +75,7 @@ export function InboxList({ items, now, archived, initialId }: { items: InboxIte
       items.map((item) => {
         const lastMessage = item.messages.at(-1);
         const last = lastMessage ? { body: lastMessage.body, mine: lastMessage.sender === 'pro', at: lastMessage.createdAt } : { body: item.message, mine: false, at: item.createdAt };
-        return { item, last, unread: item.status === 'new' && !openedLocally.has(item.id) };
+        return { item, last, unread: item.status === 'new' && !((openedLocally.get(item.id) ?? -1) >= last.at) };
       }),
     [items, openedLocally],
   );
@@ -84,31 +87,59 @@ export function InboxList({ items, now, archived, initialId }: { items: InboxIte
     try {
       await api(`/api/inbox/${item.id}`, { method: 'PATCH', body: { status } });
       if (!quiet) router.refresh();
+      return true;
     } catch (err) {
       if (!quiet) toast.error(errorMessage(err));
+      return false;
     }
   }
 
+  // Opening a conversation is a step in history, so the phone's Back button returns to the list instead of
+  // leaving the inbox. (Switching between conversations on a wide screen replaces that step rather than piling up.)
+  const pushedEntry = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      pushedEntry.current = false;
+      const id = new URLSearchParams(window.location.search).get('c');
+      setSelectedId(id && items.some((i) => i.id === id) ? id : null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [items]);
+
   function open(thread: Thread) {
+    const url = `/inbox?${archived ? 'view=archived&' : ''}c=${thread.item.id}`;
+    if (selectedId === null) {
+      window.history.pushState(null, '', url);
+      pushedEntry.current = true;
+    } else window.history.replaceState(null, '', url);
     setSelectedId(thread.item.id);
-    window.history.replaceState(null, '', `/inbox?${archived ? 'view=archived&' : ''}c=${thread.item.id}`);
     // Opening a new request marks it read, like an email.
     if (thread.unread) {
-      setOpenedLocally((s) => new Set(s).add(thread.item.id));
+      setOpenedLocally((seen) => new Map(seen).set(thread.item.id, thread.last.at));
       void setStatus(thread.item, 'read', true);
     }
   }
 
   function close() {
     setSelectedId(null);
-    window.history.replaceState(null, '', archived ? '/inbox?view=archived' : '/inbox');
+    if (pushedEntry.current) {
+      pushedEntry.current = false;
+      window.history.back();
+    } else window.history.replaceState(null, '', archived ? '/inbox?view=archived' : '/inbox');
   }
 
   async function act(item: InboxItem, status: InboxItem['status'], message: string) {
     setBusy(true);
-    await setStatus(item, status);
+    const saved = await setStatus(item, status);
     setBusy(false);
-    if (status === 'new') setOpenedLocally((s) => new Set([...s].filter((id) => id !== item.id)));
+    if (!saved) return; // the error toast is already showing; do not also claim success
+    if (status === 'new')
+      setOpenedLocally((seen) => {
+        const next = new Map(seen);
+        next.delete(item.id);
+        return next;
+      });
     if (status === 'archived' || archived) close();
     toast.success(message);
   }
@@ -131,7 +162,12 @@ export function InboxList({ items, now, archived, initialId }: { items: InboxIte
 
   return (
     <>
-      <div className="grid h-[calc(100dvh-13rem)] min-h-[30rem] overflow-hidden rounded-2xl border bg-background shadow-card md:grid-cols-[22rem_1fr]">
+      <div
+        className={cn(
+          'grid overflow-hidden border bg-background shadow-card md:h-[calc(100dvh-13rem)] md:min-h-[30rem] md:grid-cols-[22rem_1fr] md:rounded-2xl',
+          selected ? 'max-md:fixed max-md:inset-0 max-md:z-50 max-md:h-dvh max-md:border-0 max-md:pb-[env(safe-area-inset-bottom)]' : 'h-[calc(100dvh-13rem)] min-h-[30rem] rounded-2xl',
+        )}
+      >
         {/* Conversation list */}
         <section aria-label="Conversations" className={cn('flex min-h-0 flex-col border-r', selected && 'max-md:hidden')}>
           <div className="grid gap-3 border-b p-3">
@@ -181,7 +217,11 @@ export function InboxList({ items, now, archived, initialId }: { items: InboxIte
                           {t.last.mine && 'You: '}
                           {t.last.body}
                         </span>
-                        {t.unread ? <span className="ml-auto size-2.5 shrink-0 rounded-full bg-accent" aria-label="Unread" /> : null}
+                        {t.unread ? (
+                          <span className="ml-auto size-2.5 shrink-0 rounded-full bg-accent">
+                            <span className="sr-only">Unread</span>
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                   </button>
@@ -254,13 +294,18 @@ function Conversation({
     }
   }
 
+  const archiveLabel = item.status === 'archived' ? 'Move to inbox' : 'Archive';
+  const archiveToggle = () => onAction(item, item.status === 'archived' ? 'read' : 'archived', item.status === 'archived' ? 'Moved to inbox' : 'Archived');
+
   return (
     <>
-      <header className="flex items-center gap-3 border-b p-3">
+      <header className="flex items-center gap-2 border-b p-3 sm:gap-3">
         <Button variant="ghost" size="sm" className="md:hidden" onClick={onBack} aria-label="Back to requests">
           <ArrowLeft aria-hidden />
         </Button>
-        <Avatar name={item.name} size="lg" />
+        <span className="max-sm:hidden">
+          <Avatar name={item.name} size="lg" />
+        </span>
         <div className="grid min-w-0 flex-1">
           <p className="truncate font-semibold">{item.name}</p>
           {link ? (
@@ -277,24 +322,39 @@ function Conversation({
               <FileText aria-hidden /> <span className="max-sm:hidden">Quotation</span>
             </Link>
           </Button>
-          {item.status !== 'archived' && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => onAction(item, 'new', 'Marked as unread')} aria-label="Mark as unread" title="Mark as unread">
-              <MailOpen aria-hidden />
+          {/* Wide screens show the three actions; a phone folds them into one menu so the client's name and
+              number — what the member came here for — keep their room. */}
+          <div className="flex items-center gap-1 max-md:hidden">
+            {item.status !== 'archived' && (
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => onAction(item, 'new', 'Marked as unread')} aria-label="Mark as unread" title="Mark as unread">
+                <MailOpen aria-hidden />
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" disabled={busy} onClick={archiveToggle} aria-label={archiveLabel} title={archiveLabel}>
+              {item.status === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
             </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => onAction(item, item.status === 'archived' ? 'read' : 'archived', item.status === 'archived' ? 'Moved to inbox' : 'Archived')}
-            aria-label={item.status === 'archived' ? 'Move to inbox' : 'Archive'}
-            title={item.status === 'archived' ? 'Move to inbox' : 'Archive'}
-          >
-            {item.status === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-          </Button>
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete} aria-label="Delete" title="Delete">
-            <Trash2 aria-hidden />
-          </Button>
+            <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete} aria-label="Delete" title="Delete">
+              <Trash2 aria-hidden />
+            </Button>
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex size-10 items-center justify-center rounded-md hover:bg-muted md:hidden" aria-label={`More actions for ${item.name}`}>
+              <MoreVertical className="size-5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {item.status !== 'archived' && (
+                <DropdownMenuItem disabled={busy} onSelect={() => onAction(item, 'new', 'Marked as unread')}>
+                  <MailOpen aria-hidden /> Mark as unread
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem disabled={busy} onSelect={archiveToggle}>
+                {item.status === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />} {archiveLabel}
+              </DropdownMenuItem>
+              <DropdownMenuItem destructive onSelect={onDelete}>
+                <Trash2 aria-hidden /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -338,7 +398,9 @@ function Conversation({
             placeholder={`Reply to ${item.name}…`}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              // Enter sends only where there is a real keyboard. On a touch keyboard Enter must stay a new line:
+              // there is no Shift+Enter there, so otherwise a reply could never have more than one line.
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
                 e.preventDefault();
                 void send();
               }
@@ -350,7 +412,8 @@ function Conversation({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Enter to send · Shift+Enter for a new line · {item.clientGetsEmail ? 'They also get your reply by email.' : 'They read it on their private conversation link.'}
+          <span className="[@media(hover:none),(pointer:coarse)]:hidden">Enter to send · Shift+Enter for a new line · </span>
+          {item.clientGetsEmail ? 'They also get your reply by email.' : 'They read it on their private conversation link.'}
         </p>
       </form>
     </>

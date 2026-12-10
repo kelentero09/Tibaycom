@@ -115,6 +115,8 @@ describe('owner preview', () => {
     expect(owner!.projects.length).toBeGreaterThan(2);
     expect(preview!.projects.map((p) => p.id)).toEqual(visitor!.projects.map((p) => p.id));
     expect(preview!.projects).toHaveLength(2);
+    // The projects that stay public are the most recently added ones.
+    expect(visitor!.projects.map((p) => p.id)).toEqual(['over-1', 'over-2']);
     expect(preview!.isOwner).toBe(true);
   });
 });

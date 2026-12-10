@@ -61,7 +61,7 @@ export default async function CommunityPage({ searchParams }: Props) {
 
   const href = (params: { kind?: string; province?: string; before?: number }) => {
     const search = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '') as [string, string][]);
-    return `/community${search.size ? `?${search}` : ''}`;
+    return `/community${search.toString() ?`?${search}` : ''}`;
   };
   const tab = 'shrink-0 rounded-full border px-3 py-1.5 text-sm';
 

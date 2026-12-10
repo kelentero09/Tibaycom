@@ -35,8 +35,8 @@ jobs:
         run: pnpm test
       - name: Build (Next.js + Cloudflare Worker bundle)
         run: pnpm exec opennextjs-cloudflare build
-      - name: Worker bundle dry run (reports compressed size)
-        run: pnpm exec wrangler deploy --dry-run --outdir .wrangler/dry-run
+      - name: Worker bundle size budget and secret check
+        run: pnpm check:bundle
 
   e2e:
     name: End-to-end (Playwright)

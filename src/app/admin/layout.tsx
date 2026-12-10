@@ -15,7 +15,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const openReports = await getDb().$count(schema.reports, eq(schema.reports.status, 'open'));
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
-      <aside className="border-b bg-background lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow-lift">
+        Skip to content
+      </a>
+      <aside data-no-print className="border-b bg-background lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-2 px-4 py-3 lg:px-5 lg:py-4">
           <span className="flex items-center gap-2">
             <Logo /> <Badge variant="accent">Admin</Badge>

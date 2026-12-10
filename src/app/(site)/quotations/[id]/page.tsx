@@ -24,7 +24,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="container-page grid max-w-4xl gap-6 py-8">
-      <Link href="/quotations" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/quotations" data-no-print className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> All quotations
       </Link>
       <QuotationActions id={row.id} quotation={document} branding={branding} siteUrl={getEnv().PUBLIC_SITE_URL} shareToken={row.shareToken} />

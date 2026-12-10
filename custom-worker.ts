@@ -10,6 +10,14 @@ export default {
       method: 'POST',
       headers: { authorization: `Bearer ${env.CRON_SECRET}` },
     });
-    ctx.waitUntil(handler.fetch(request, env, ctx));
+    ctx.waitUntil(
+      Promise.resolve(handler.fetch(request, env, ctx)).then(
+        (response: Response) => {
+          // The route reports its own task failures; this catches the job not running at all (e.g. a missing CRON_SECRET).
+          if (!response.ok) console.error(`[cron] daily maintenance did not run: HTTP ${response.status}`);
+        },
+        (error: unknown) => console.error('[cron] daily maintenance crashed', error),
+      ),
+    );
   },
 } satisfies ExportedHandler<CloudflareEnv>;

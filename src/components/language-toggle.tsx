@@ -23,7 +23,11 @@ export function LanguageToggle({ locale, label }: { locale: Locale; label: strin
       aria-label={`Switch language to ${label}`}
     >
       <Languages className="size-4" aria-hidden />
-      <span>{label}</span>
+      {/* Phones get the short code; the full name of the language needs more room than a one-row header has. */}
+      <span className="hidden sm:inline">{label}</span>
+      <span className="font-medium uppercase sm:hidden" aria-hidden>
+        {next === 'fil' ? 'FIL' : 'EN'}
+      </span>
     </button>
   );
 }

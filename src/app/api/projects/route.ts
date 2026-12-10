@@ -10,13 +10,14 @@ export const POST = route({ access: 'user', limit: { name: 'project-write', max:
   const [profile, entitlements] = await Promise.all([requireOwnProfile(user.id), getEntitlements(user.id)]);
   const id = newId();
   const now = Date.now();
+  const limit = entitlements.limits.projects; // null = unlimited
   // Limit check and insert in ONE statement, so parallel requests cannot exceed the plan limit.
   const inserted = await getDb().all<{ id: string }>(sql`
     INSERT INTO projects (id, profile_id, title, description, location, year, status, start_date, end_date, created_at, updated_at)
     SELECT ${id}, ${profile.id}, ${input.title}, ${input.description}, ${input.location}, ${input.year}, ${input.status}, ${input.startDate}, ${input.endDate}, ${now}, ${now}
-    WHERE (SELECT COUNT(*) FROM projects WHERE profile_id = ${profile.id}) < ${entitlements.limits.projects}
+    WHERE ${limit} IS NULL OR (SELECT COUNT(*) FROM projects WHERE profile_id = ${profile.id}) < ${limit}
     RETURNING id`);
   if (!inserted.length)
-    throw new ApiError(402, `Your ${entitlements.plan === 'premium' ? 'Premium' : 'Free'} plan allows up to ${entitlements.limits.projects} projects.`, 'limit_reached');
+    throw new ApiError(402, `Your ${entitlements.plan === 'premium' ? 'Premium' : 'Free'} plan allows up to ${limit} projects.`, 'limit_reached');
   return { id };
 });

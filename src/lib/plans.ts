@@ -4,7 +4,8 @@ export type PlanId = 'free' | 'premium';
 export type BillingInterval = 'monthly' | 'annual';
 
 const limitsSchema = z.object({
-  projects: z.number().int().min(0).max(1000),
+  /** Portfolio projects. `null` = unlimited. */
+  projects: z.number().int().min(0).max(1000).nullable(),
   /** Maximum photos in ONE project. */
   photosPerProject: z.number().int().min(0).max(50),
   /** Quotations that can be created per calendar month. `null` = unlimited. */
@@ -50,7 +51,7 @@ export const DEFAULT_PLAN_CONFIG: PlanConfig = {
       removePlatformBranding: false,
     },
     premium: {
-      projects: 50,
+      projects: null,
       photosPerProject: 10,
       quotationsPerMonth: null,
       updatesPerProject: 30,
@@ -66,7 +67,6 @@ export const DEFAULT_PLAN_CONFIG: PlanConfig = {
 
 /** "Unlimited" or the number, for display. */
 export const formatQuota = (value: number | null) => (value === null ? 'Unlimited' : String(value));
-
 /** Upload constraints shared by client (pre-compression target) and server (hard validation). */
 /** Spam guard for comments; the same for every plan. */
 export const COMMENTS_PER_DAY = 30;

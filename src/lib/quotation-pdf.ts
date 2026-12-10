@@ -17,8 +17,21 @@ export type QuotationBranding = {
 export type QuotationDocument = QuotationInput & { number: string };
 
 const formatDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
-// jsPDF's standard fonts are WinAnsi-only: swap the peso sign and drop anything outside Latin-1.
-const safe = (text: string) => text.replace(/₱/g, 'PHP ').replace(/[^ -ÿ\n]/g, '');
+// jsPDF's standard fonts are WinAnsi-only. Phones type "smart" punctuation by default, so first turn it into the
+// plain equivalent (otherwise "Client’s" would print as "Clients"), swap the peso sign, then drop what is left
+// outside Latin-1 (emoji and other scripts).
+const PLAIN: [RegExp, string][] = [
+  [/[‘’‚′]/g, "'"],
+  [/[“”„″]/g, '"'],
+  [/[‐-―−]/g, '-'],
+  [/…/g, '...'],
+  [/[•●◦⁃]/g, '-'],
+  [/[  -  ]/g, ' '],
+  [/[​-‍﻿]/g, ''],
+  [/[✕✖]/g, 'x'],
+  [/₱/g, 'PHP '],
+];
+export const safe = (text: string) => PLAIN.reduce((out, [from, to]) => out.replace(from, to), text.normalize('NFC')).replace(/[^ -ÿ\n]/g, '');
 
 async function loadLogo(url: string): Promise<{ data: string; format: 'PNG' | 'JPEG'; ratio: number } | null> {
   try {
@@ -150,7 +163,8 @@ export async function buildQuotationPdf(quotation: QuotationDocument, branding: 
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page).setFont('helvetica', 'normal').setFontSize(8).setTextColor(...muted);
     doc.text(`${quotation.number} · Page ${page} of ${pages}`.replace('·', '-'), right, pageHeight - 10, { align: 'right' });
-    if (branding.showPlatformFooter) doc.text('Made with Tibay - tibay.ph', margin, pageHeight - 10);
+    // The address the document was actually made on, never a hard-coded one that may not belong to this site.
+    if (branding.showPlatformFooter) doc.text(`Made with Tibay${typeof window === 'undefined' ? '' : ` - ${window.location.host}`}`, margin, pageHeight - 10);
   }
   return doc;
 }

@@ -5,11 +5,13 @@ import { useRef, useState } from 'react';
 import { Check, Copy, Download, Flag, QrCode, Send, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api-client';
-import { Turnstile, type TurnstileHandle } from '../turnstile';
+import { trackPixel } from '../meta-pixel';
+import { CAPTCHA_PENDING_MESSAGE, Turnstile, type TurnstileHandle } from '../turnstile';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { Field, Input, Select, Textarea } from '../ui/form';
 import { Alert } from '../ui/misc';
+import { FormError } from '../ui/form-error';
 
 /** Request-a-quotation form. Delivered to the professional by email; visitors need no account. */
 export function InquiryDialog({ username, businessName, siteKey, size = 'lg' }: { username: string; businessName: string; siteKey: string; size?: 'md' | 'lg' }) {
@@ -23,12 +25,13 @@ export function InquiryDialog({ username, businessName, siteKey, size = 'lg' }: 
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return setError('Please wait for the verification check to finish.');
+    if (!token) return setError(CAPTCHA_PENDING_MESSAGE);
     const form = new FormData(event.currentTarget);
     setLoading(true);
     setError(null);
     try {
       const result = await api<{ threadUrl: string; emailReplies: boolean }>(`/api/inquiries/${username}`, { method: 'POST', body: { name: form.get('name'), contact: form.get('contact'), message: form.get('message'), turnstileToken: token } });
+      trackPixel('Lead');
       setSent(result);
     } catch (err) {
       setError(errorMessage(err));
@@ -84,7 +87,7 @@ export function InquiryDialog({ username, businessName, siteKey, size = 'lg' }: 
           </div>
         ) : (
           <form onSubmit={submit} className="grid gap-4" noValidate>
-            {error && <Alert variant="destructive">{error}</Alert>}
+            <FormError message={error} />
             <Field label="Your name" htmlFor="iq-name" required>
               <Input id="iq-name" name="name" required maxLength={80} autoComplete="name" />
             </Field>
@@ -182,7 +185,7 @@ export function ReportDialog({ username, siteKey }: { username: string; siteKey:
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return setError('Please wait for the verification check to finish.');
+    if (!token) return setError(CAPTCHA_PENDING_MESSAGE);
     const form = new FormData(event.currentTarget);
     setLoading(true);
     setError(null);
@@ -205,7 +208,7 @@ export function ReportDialog({ username, siteKey }: { username: string; siteKey:
       </DialogTrigger>
       <DialogContent title="Report this profile" description="Tell us what is wrong. Reports are reviewed by the Tibay team.">
         <form onSubmit={submit} className="grid gap-4" noValidate>
-          {error && <Alert variant="destructive">{error}</Alert>}
+          <FormError message={error} />
           <Field label="Reason" htmlFor="rp-reason" required>
             <Select id="rp-reason" name="reason" defaultValue="fake">
               <option value="fake">Fake or misleading profile</option>

@@ -8,8 +8,8 @@ import { api, errorMessage, isUpgradeError } from '@/lib/api-client';
 import { Button } from '../ui/button';
 import { ConfirmDialog, Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { Field, Input, Textarea } from '../ui/form';
-import { Alert } from '../ui/misc';
 import { promptUpgrade } from '../upgrade-prompt';
+import { FormError } from '../ui/form-error';
 
 export type EditableUpdate = { id: string; date: string; title: string; body: string; photoId: string | null };
 type Photo = { id: string; url: string };
@@ -94,7 +94,7 @@ export function TimelineUpdateEditor({ projectId, update, photos, canAdd = true 
         </DialogTrigger>
         <DialogContent title={update ? 'Edit timeline update' : 'Add timeline update'} description="Show clients how the work progressed, step by step." className="sm:max-w-lg">
           <form onSubmit={save} className="grid gap-4" noValidate>
-            {error && <Alert variant="destructive">{error}</Alert>}
+            <FormError message={error} />
             <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
               <Field label="Date" htmlFor="tu-date" required>
                 <Input id="tu-date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />

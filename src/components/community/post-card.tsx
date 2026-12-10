@@ -129,6 +129,15 @@ export function PostCard({ post, viewer, linkToPost = true, onDeleted }: { post:
             </Link>
             <Badge variant="outline">{INTENT_INFO[post.author.intent].short}</Badge>
           </div>
+          {/* The post type sits under the name, not beside it: on a phone a long label would leave the name no room. */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={KIND_VARIANT[post.kind]}>{POST_KIND_LABELS[post.kind]}</Badge>
+            {post.featured && (
+              <Badge variant="warning">
+                <Sparkles className="size-3" aria-hidden /> Featured
+              </Badge>
+            )}
+          </div>
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <time dateTime={post.createdAt}>{timeAgo(new Date(post.createdAt))}</time>
             {place && (
@@ -137,14 +146,6 @@ export function PostCard({ post, viewer, linkToPost = true, onDeleted }: { post:
               </span>
             )}
           </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <Badge variant={KIND_VARIANT[post.kind]}>{POST_KIND_LABELS[post.kind]}</Badge>
-          {post.featured && (
-            <Badge variant="warning">
-              <Sparkles className="size-3" aria-hidden /> Featured
-            </Badge>
-          )}
         </div>
         {viewer.signedIn && (
           <DropdownMenu>

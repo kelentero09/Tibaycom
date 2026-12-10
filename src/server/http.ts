@@ -1,6 +1,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import { redactPath } from '@/lib/redact';
 import { getAuth, isAdmin, type SessionUser } from './auth';
 import { getDb, getEnv } from './db';
 
@@ -88,7 +89,7 @@ export function route<A extends Access, P = Record<string, string>>(
     } catch (error) {
       if (error instanceof ApiError)
         return json({ error: error.message, code: error.code, details: error.details }, { status: error.status });
-      const where = `${request.method} ${new URL(request.url).pathname}`;
+      const where = `${request.method} ${redactPath(new URL(request.url).pathname)}`;
       console.error('[api] unhandled error', where, error);
       const { reportProblem } = await import('./alerts');
       await reportProblem('api_error', `${where}: ${String(error).slice(0, 300)}`);

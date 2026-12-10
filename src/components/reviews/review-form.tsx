@@ -76,22 +76,14 @@ export function ReviewForm({ username, businessName, existing }: Props) {
       <fieldset className="grid gap-1.5">
         <legend className="text-sm font-medium">{existing ? 'Edit your review' : `Rate ${businessName}`}</legend>
         <div className="flex items-center gap-3" onMouseLeave={() => setHover(0)}>
-          <div className="flex" role="radiogroup" aria-label="Star rating">
+          {/* Real radio buttons (visually hidden) inside the stars: one tab stop and arrow keys, as a rating should
+              behave, with nothing to re-implement. The fieldset's legend names the group. */}
+          <div className="flex">
             {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={rating === n}
-                aria-label={`${n} star${n === 1 ? '' : 's'} — ${LABELS[n]}`}
-                onMouseEnter={() => setHover(n)}
-                onFocus={() => setHover(n)}
-                onBlur={() => setHover(0)}
-                onClick={() => setRating(n)}
-                className="flex size-10 items-center justify-center rounded-md hover:bg-muted"
-              >
-                <Star className={cn('size-7', n <= shown ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground/40')} aria-hidden />
-              </button>
+              <label key={n} onMouseEnter={() => setHover(n)} className="flex size-11 cursor-pointer items-center justify-center rounded-md hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+                <input type="radio" name="review-rating" value={n} checked={rating === n} onChange={() => setRating(n)} className="sr-only" aria-label={`${n} star${n === 1 ? '' : 's'} — ${LABELS[n]}`} />
+                <Star className={cn('size-7', n <= shown ? 'fill-amber-500 stroke-amber-700 text-amber-700' : 'text-muted-foreground')} aria-hidden />
+              </label>
             ))}
           </div>
           <span className="text-sm text-muted-foreground">{shown ? `${shown}/5 · ${LABELS[shown]}` : 'Tap a star'}</span>
@@ -109,7 +101,9 @@ export function ReviewForm({ username, businessName, existing }: Props) {
         onChange={(e) => setBody(e.target.value)}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Your review is public. Your full name is only shown if you have a public Tibay page.</p>
+        <p className="text-xs text-muted-foreground">
+          {!rating ? 'Choose a star rating to post. ' : body.trim().length < 10 ? 'Write at least 10 characters to post. ' : ''}Your review is public. Your full name is only shown if you have a public Tibay page.
+        </p>
         <div className="flex gap-2">
           {existing && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>

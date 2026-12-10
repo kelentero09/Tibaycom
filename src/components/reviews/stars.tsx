@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 export function Stars({ value, className }: { value: number; className?: string }) {
   const rounded = Math.round(value * 2) / 2;
   return (
-    <span className={cn('inline-flex items-center gap-0.5 text-amber-500', className)} aria-hidden>
+    <span className={cn('inline-flex items-center gap-0.5 text-amber-600', className)} aria-hidden>
       {[1, 2, 3, 4, 5].map((n) => (
         <span key={n} className="relative inline-flex">
           <Star className="size-[1em] text-muted-foreground/30" />
@@ -24,7 +24,7 @@ export function Stars({ value, className }: { value: number; className?: string 
 export function RatingBadge({ average, count, className }: { average: number; count: number; className?: string }) {
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1 text-sm', className)} aria-label={`Rated ${average.toFixed(1)} out of 5 from ${count} review${count === 1 ? '' : 's'}`}>
-      <Star className="size-4 fill-amber-500 text-amber-500" aria-hidden />
+      <Star className="size-4 fill-amber-500 stroke-amber-700 text-amber-600" aria-hidden />
       <span className="font-semibold text-foreground">{average.toFixed(1)}</span>
       <span className="text-muted-foreground">/5</span>
       <span className="text-muted-foreground">({count})</span>

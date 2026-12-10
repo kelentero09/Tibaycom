@@ -22,7 +22,7 @@ export function promptUpgrade(reason: UpgradeReason) {
 
 type Copy = { title: string; body: string };
 const copy = (premium: PlanLimits): Record<UpgradeReason, Copy> => ({
-  projects: { title: 'You’ve filled every project slot', body: `Premium shows up to ${premium.projects} projects with ${premium.photosPerProject} photos each, so clients see the full range of your work.` },
+  projects: { title: 'You’ve filled every project slot', body: `Premium shows ${premium.projects === null ? 'unlimited projects' : `up to ${premium.projects} projects`} with ${premium.photosPerProject} photos each, so clients see the full range of your work.` },
   photos: { title: 'This project is full', body: `Premium lets you add ${premium.photosPerProject} photos to every project — enough to show the work from start to finish.` },
   quotations: { title: 'You’ve used this month’s quotations', body: `Keep quoting without waiting for next month: Premium gives you ${quotes(premium)}.` },
   cover: { title: 'Make your profile yours', body: 'A custom cover photo is the first thing clients see. It’s included with Premium.' },
@@ -34,7 +34,7 @@ const copy = (premium: PlanLimits): Record<UpgradeReason, Copy> => ({
 });
 
 function benefits(premium: PlanLimits) {
-  return [`${premium.projects} projects, ${premium.photosPerProject} photos each`, `${quotes(premium).replace(/^u/, 'U')}, with your logo`, 'Quotation history and a custom cover photo', 'No “Made with Tibay” on your profile'];
+  return [`${premium.projects === null ? 'Unlimited' : premium.projects} projects, ${premium.photosPerProject} photos each`, `${quotes(premium).replace(/^u/, 'U')}, with your logo`, 'Quotation history and a custom cover photo', 'No “Made with Tibay” on your profile'];
 }
 
 type HostProps = { monthly: number; annual: number; premium: PlanLimits };
@@ -85,7 +85,7 @@ type BannerProps = { title: string; body: string; cta?: string; tone?: 'accent' 
 /** Inline nudge shown before the limit is reached (e.g. "1 quotation left this month"). */
 export function UpgradeBanner({ title, body, cta = 'See Premium', tone = 'accent', className }: BannerProps) {
   return (
-    <div className={cn('flex animate-fade-in flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between', tone === 'accent' ? 'border-accent/25 bg-accent-soft' : 'border-dashed bg-subtle', className)}>
+    <div data-no-print className={cn('flex animate-fade-in flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between', tone === 'accent' ? 'border-accent/25 bg-accent-soft' : 'border-dashed bg-subtle', className)}>
       <div className="flex items-start gap-3">
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-accent shadow-card">
           <Sparkles className="size-4" aria-hidden />

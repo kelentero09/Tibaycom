@@ -1,14 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AdsConsentControl } from '@/components/meta-pixel';
 import { Prose } from '@/components/prose';
+import { metaPixelId } from '@/server/db';
 
 export const metadata: Metadata = { title: 'Privacy Policy', alternates: { canonical: '/privacy' } };
 
 // NOTE: Template prepared with the Data Privacy Act of 2012 (RA 10173) in mind. Have it reviewed by counsel and
 // fill in the operator's legal name, address and Data Protection Officer before launch.
 export default function PrivacyPage() {
+  const pixel = !!metaPixelId();
   return (
-    <Prose title="Privacy Policy" updated="November 2026">
+    <Prose title="Privacy Policy" updated={pixel ? 'December 2026' : 'November 2026'}>
       <p>
         This policy explains how Tibay (“we”, “us”) collects, uses and protects personal data in accordance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173), its Implementing Rules and
         Regulations, and issuances of the National Privacy Commission (NPC).
@@ -27,7 +30,7 @@ export default function PrivacyPage() {
         <li>To process subscriptions and send service emails such as verification, password reset and renewal reminders.</li>
         <li>To keep the platform secure, prevent abuse and comply with legal obligations.</li>
       </ul>
-      <p>We do not sell personal data and we do not use it for third-party advertising.</p>
+      <p>We do not sell personal data.{pixel ? ' Advertising measurement is described under “Cookies and advertising” below and happens only with your consent.' : ' We do not use it for third-party advertising.'}</p>
       <h2>Messages sent to professionals</h2>
       <p>When a visitor sends a quotation request through a profile, the name, contact details and message are delivered to that professional only — by email and in their private requests inbox on Tibay. Requests are deleted automatically after 180 days, and the professional can delete them sooner.</p>
       <h2>Shared quotation links</h2>
@@ -40,8 +43,21 @@ export default function PrivacyPage() {
       <p>Under the Data Privacy Act you have the right to be informed, to access, to object, to rectify, to erase or block, to data portability, to damages, and to file a complaint with the NPC. You can edit most data from your profile, delete your account from Account settings, or contact us to exercise any right.</p>
       <h2>Security</h2>
       <p>We use encryption in transit, hashed passwords, access controls, two-factor authentication for administrators and audit logging. No system is perfectly secure; we will notify affected users and the NPC of a qualifying breach within the periods required by law.</p>
-      <h2>Cookies</h2>
-      <p>Tibay uses only essential cookies that keep you signed in and protect forms from abuse. We do not use advertising or cross-site tracking cookies.</p>
+      <h2 id="cookies" className="scroll-mt-24">Cookies and advertising</h2>
+      <p>Tibay uses essential cookies that keep you signed in, remember your language and protect forms from abuse. These are always on.</p>
+      {pixel && (
+        <>
+          <p>
+            With your consent only, we also use the Meta Pixel, a tool from Meta Platforms that helps us measure and improve our Facebook and Instagram advertising. If you accept, Meta sets a cookie in your browser and
+            receives the address of the public Tibay pages you visit, your IP address and browser details, and whether you created an account or sent a request to a professional. We do not send Meta your name, email
+            address, messages or quotations, and nothing is sent from signed-in screens such as your inbox, quotations and account settings. Meta may combine this information with your Facebook or Instagram account
+            under its own privacy policy.
+          </p>
+          <p>The Meta Pixel stays off unless you accept it, and you can change your choice here at any time.</p>
+          <AdsConsentControl />
+        </>
+      )}
+      {!pixel && <p>We do not use advertising or cross-site tracking cookies.</p>}
       <h2>Contact</h2>
       <p>
         For privacy questions or requests, reach our Data Protection Officer through the <Link href="/contact">contact page</Link>.

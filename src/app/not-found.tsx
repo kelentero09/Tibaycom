@@ -1,27 +1,37 @@
 import Link from 'next/link';
-import { Compass } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/misc';
+import { NotFoundState } from '@/components/not-found-state';
+import { Logo } from '@/components/site-shell';
 
+const links = [
+  { href: '/directory', label: 'Find professionals' },
+  { href: '/community', label: 'Community' },
+  { href: '/pricing', label: 'Pricing' },
+];
+
+/**
+ * Addresses that match no route. This renders outside the site layout, so it carries a small header of its own.
+ * It is prepared once at build time, which is why it uses plain links rather than the signed-in site header
+ * (that one reads the session and the database on every request).
+ */
 export default function NotFound() {
   return (
-    <main className="container-page flex flex-1 items-center justify-center py-20">
-      <EmptyState
-        className="w-full max-w-md border-none"
-        icon={<Compass />}
-        title="Page not found"
-        description="The page or profile you are looking for does not exist or is no longer public."
-        action={
-          <div className="flex gap-2">
-            <Button asChild>
-              <Link href="/">Go home</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/directory">Browse directory</Link>
-            </Button>
-          </div>
-        }
-      />
-    </main>
+    <>
+      <header className="border-b bg-background">
+        <div className="hazard-stripe h-1" aria-hidden />
+        <div className="container-page flex h-14 items-center justify-between gap-3">
+          <Logo />
+          <nav aria-label="Main" className="flex items-center gap-1 text-sm">
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} className="rounded-md px-2 py-2 font-medium text-muted-foreground hover:bg-muted hover:text-foreground max-sm:[&:not(:first-child)]:hidden sm:px-3">
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main id="main" className="flex flex-1">
+        <NotFoundState />
+      </main>
+    </>
   );
 }

@@ -84,25 +84,30 @@ Add and verify your sending domain in Resend (SPF and DKIM records in Cloudflare
 ## 4. Database migration **(approval)**
 
 ```bash
-pnpm db:migrate:remote
+pnpm db:migrate:production
 ```
 
-This applies every pending migration, including `0005_paypal_subscriptions.sql` (adds `subscriptions.provider_subscription_id`), which the PayPal integration requires.
+This applies every pending migration to the **production** database (`env.production` in `wrangler.jsonc`), including `0005_paypal_subscriptions.sql` (adds `subscriptions.provider_subscription_id`, which the PayPal integration requires) and `0006_lookup_indexes.sql` (indexes only). `pnpm db:migrate:remote` without `:production` targets the top-level development configuration, not the live site.
 
 Never run `pnpm db:seed` against production — the script is hard-wired to `--local` and refuses `--remote`.
 
 ## 5. Deploy **(approval)**
 
 ```bash
-pnpm deploy          # opennextjs-cloudflare build && deploy
+pnpm deploy:production   # opennextjs-cloudflare build && deploy --env production
+pnpm check:bundle        # size against the Workers limit, and no secrets inside the bundle
 ```
+
+Use `deploy:production`, never plain `pnpm deploy`: without `--env production` the build is deployed with the development settings at the top of `wrangler.jsonc` (and `pnpm deploy` on its own is also a built-in pnpm command, not this script).
+
+Before the first real deploy, check two things in `wrangler.jsonc` → `env.production.vars`: `SUPPORT_EMAIL` and `EMAIL_FROM` must be real addresses on your verified sending domain (they ship as `example.com` placeholders, with which no verification email is delivered and nobody can register), and there must be no `.env` file with secrets in the project folder (see SECURITY.md → Secrets).
 
 Then in the Cloudflare dashboard: Workers → `tibay` → Settings → Domains & Routes → add your custom domain. Confirm the Cron Trigger (`15 18 * * *`, 02:15 Manila) is listed under Triggers.
 
 Create the first Super Admin: register normally on the live site, verify the email, then:
 
 ```bash
-pnpm admin:promote you@your-domain.ph --remote
+pnpm admin:promote you@your-domain.ph --remote   # --remote targets the production database
 ```
 
 Sign in, open *Account settings*, enable two-factor authentication and store the backup codes. `/admin` opens only after that.
@@ -123,9 +128,9 @@ Sandbox and live are separate worlds at PayPal: each has its own REST app, crede
    pnpm exec wrangler secret put PAYPAL_CLIENT_ID
    pnpm exec wrangler secret put PAYPAL_CLIENT_SECRET
    pnpm exec wrangler secret put PAYPAL_WEBHOOK_ID
-   pnpm deploy
+   pnpm deploy:production
    ```
-5. **Migration.** Make sure `0005_paypal_subscriptions.sql` has been applied (`pnpm db:migrate:remote`, step 4).
+5. **Migration.** Make sure `0005_paypal_subscriptions.sql` has been applied (`pnpm db:migrate:production`, step 4).
 6. `/admin/system` should now show *PayPal* as "Sandbox credentials" (or "LIVE credentials") instead of "Not configured".
 
 The credentials, the webhook id, the plan ids and `PAYPAL_ENV` must all belong to the same app and environment. A mismatch shows up as `webhook.signature_invalid` in `/admin/audit` (wrong `PAYPAL_WEBHOOK_ID` or `PAYPAL_ENV`) or as activations that never complete.
@@ -145,7 +150,7 @@ With a **sandbox** app's secrets, sandbox plan ids and `PAYPAL_ENV=sandbox` depl
 ## 8. Go live **(approval)**
 
 1. Repeat step 6 with a **live** REST app: replace `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID` with the live app's values (the webhook must be added again on the live app).
-2. Set `PAYPAL_ENV` to `live` and `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` to the live plan ids, then `pnpm deploy`.
+2. Set `PAYPAL_ENV` to `live` and `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` to the live plan ids, then `pnpm deploy:production`.
 3. Check that the prices on the live PayPal plans match the prices in `/admin/settings`.
 4. Make one small real purchase, then refund it and confirm Premium is revoked.
 
@@ -164,7 +169,7 @@ Figures below are Cloudflare's published free allowances at the time of writing 
 
 **CPU-time note (the one likely reason to pay):** password hashing (scrypt) is deliberately expensive and can exceed the free plan's 10 ms CPU limit on sign-up, sign-in and password change. Cloudflare may terminate such requests on the free plan under load. If sign-ins fail with "exceeded CPU" errors in the Worker logs, move to **Workers Paid (US$5 / month)**, which raises the limit to 30 s and the bundle limit to 10 MiB. Do not weaken the hash to fit the free plan.
 
-Rough capacity on free tiers: a full Premium portfolio is up to 500 photos (50 projects × 10), roughly 150 MB, so 10 GB holds about 65 completely full Premium accounts — in practice far more, since few fill every slot. A Free account tops out near 1.5 MB. Several thousand page views a day fit in the request allowance. The first limit most sites hit is the 100,000 requests/day; putting `/img` behind an R2 custom domain with Cloudflare caching is the natural next optimisation.
+Rough capacity on free tiers: Premium projects are unlimited, with up to 10 photos each. A Premium portfolio of 50 projects is up to 500 photos, roughly 150 MB, so 10 GB holds about 65 accounts of that size — in practice far more, since few members add that many. Watch R2 usage, because nothing now caps a single Premium account. A Free account tops out near 1.5 MB. Several thousand page views a day fit in the request allowance. The first limit most sites hit is the 100,000 requests/day; putting `/img` behind an R2 custom domain with Cloudflare caching is the natural next optimisation.
 
 `/admin/system` shows database size and tracked photo storage against these limits.
 

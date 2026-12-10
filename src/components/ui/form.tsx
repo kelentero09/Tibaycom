@@ -28,15 +28,31 @@ export function Label({ className, ...props }: React.ComponentProps<'label'>) {
 
 type FieldProps = { label: string; htmlFor: string; hint?: string; error?: string; required?: boolean; className?: string; children: React.ReactNode };
 
-/** Label + control + hint/error, wired for screen readers. Pass `aria-describedby={`${id}-help`}` on the control. */
+type ControlProps = { 'aria-describedby'?: string; 'aria-invalid'?: boolean | 'true' | 'false'; 'aria-required'?: boolean | 'true' | 'false'; required?: boolean };
+
+/**
+ * Label + control + hint/error, wired for screen readers. When the child is a single control, the field connects it
+ * itself: the hint or error is announced with the control, an error marks it invalid, and `required` is exposed to
+ * assistive technology (the red asterisk alone is only visible).
+ */
 export function Field({ label, htmlFor, hint, error, required, className, children }: FieldProps) {
+  const helpId = error || hint ? `${htmlFor}-help` : undefined;
+  let control = children;
+  if (React.isValidElement<ControlProps>(children) && typeof children.type !== 'symbol') {
+    const own = children.props;
+    control = React.cloneElement(children, {
+      'aria-describedby': own['aria-describedby'] ?? helpId,
+      'aria-invalid': own['aria-invalid'] ?? (error ? true : undefined),
+      'aria-required': own['aria-required'] ?? (required && !own.required ? true : undefined),
+    });
+  }
   return (
     <div className={cn('grid gap-1.5', className)}>
       <Label htmlFor={htmlFor}>
         {label}
         {required && <span className="text-destructive" aria-hidden> *</span>}
       </Label>
-      {children}
+      {control}
       {(error || hint) && (
         <p id={`${htmlFor}-help`} role={error ? 'alert' : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>
           {error ?? hint}

@@ -18,15 +18,37 @@ const parse = async (searchParams: Props['searchParams']) => {
   return directoryQuerySchema.parse(flat);
 };
 
+type Query = Awaited<ReturnType<typeof parse>>;
+
+/** "Electricians in Cebu" — the same words for the browser title and the page heading. */
+const describe = (query: Query) => ({
+  who: query.profession ? `${professionLabel(query.profession)}s` : 'Construction professionals',
+  where: [query.city, query.province].filter(Boolean).join(', '),
+});
+
+/**
+ * A page filtered by profession and/or province is a landing page in its own right ("electricians in Cebu") and is
+ * its own canonical address, with the parameters in a fixed order. Narrower or free-text variations (search words,
+ * city, specialization, intent, later pages) are not indexed and point back to the nearest landing page.
+ */
+function landing(query: Query) {
+  const params = new URLSearchParams();
+  if (query.profession) params.set('profession', query.profession);
+  if (query.province) params.set('province', query.province);
+  const canonical = `/directory${params.toString() ? `?${params}` : ''}`;
+  const isLanding = !query.q && !query.specialization && !query.city && !query.intent && query.page === 1;
+  return { canonical, isLanding };
+}
+
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const query = await parse(searchParams);
-  const who = query.profession ? `${professionLabel(query.profession)}s` : 'Construction professionals';
-  const where = [query.city, query.province].filter(Boolean).join(', ');
+  const { who, where } = describe(query);
+  const { canonical, isLanding } = landing(query);
   return {
     title: `${who}${where ? ` in ${where}` : ' in the Philippines'}`,
     description: `Browse ${who.toLowerCase()}${where ? ` in ${where}` : ' across the Philippines'}. View portfolios and request quotations — no account needed.`,
-    alternates: { canonical: '/directory' },
-    robots: query.q || query.page > 1 ? { index: false, follow: true } : undefined,
+    alternates: { canonical },
+    robots: isLanding ? undefined : { index: false, follow: true },
   };
 }
 
@@ -35,17 +57,25 @@ export default async function DirectoryPage({ searchParams }: Props) {
   const [{ results, hasMore }, t] = await Promise.all([searchDirectory(query), getT()]);
   const pageHref = (page: number) => {
     const params = new URLSearchParams(Object.entries({ ...query, page: page > 1 ? String(page) : '' }).filter(([, v]) => v) as [string, string][]);
-    return `/directory${params.size ? `?${params}` : ''}`;
+    return `/directory${params.toString() ? `?${params}` : ''}`;
   };
 
+  const { who, where } = describe(query);
+  const filtered = !!(query.profession || query.province || query.city);
+  const shown = results.length === 0 ? 'No professionals match this search.' : `Showing ${results.length} professional${results.length === 1 ? '' : 's'}${hasMore || query.page > 1 ? ` on page ${query.page}` : ''}.`;
+
   return (
-    <div className="container-page grid gap-6 py-8">
+    <div className="container-page grid grid-cols-[minmax(0,1fr)] gap-6 py-8">
       <div className="grid gap-1">
-        <h1 className="border-l-4 border-brand pl-3 text-3xl font-semibold leading-tight sm:text-4xl">{t.directory.title}</h1>
+        {/* A filtered page says what it lists, so the heading matches the search that brought the visitor here. */}
+        <h1 className="border-l-4 border-brand pl-3 text-3xl font-semibold leading-tight sm:text-4xl">{filtered ? `${who}${where ? ` in ${where}` : ''}` : t.directory.title}</h1>
         <p className="text-muted-foreground">{t.directory.subtitle}</p>
       </div>
+      {/* Announced after each search, so a screen-reader user knows the list below has changed. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {shown}
+      </p>
       <DirectoryFilters
-        key={JSON.stringify(query)}
         initial={{ q: query.q ?? '', intent: query.intent ?? '', profession: query.profession ?? '', specialization: query.specialization ?? '', province: query.province ?? '', city: query.city ?? '' }}
       />
       {results.length === 0 ? (
@@ -60,7 +90,7 @@ export default async function DirectoryPage({ searchParams }: Props) {
           }
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {results.map((pro, index) => (
             <li key={pro.id} className="stagger" style={{ '--i': index } as React.CSSProperties}>
               <ProfessionalCard pro={pro} />

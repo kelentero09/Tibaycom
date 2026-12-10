@@ -35,7 +35,7 @@ Not done by design: production deployment, live payments (both need the owner's 
 | Resend (SDK) | Resend's HTTP API via `fetch` | One less dependency and a smaller Worker bundle. |
 | shadcn/ui | shadcn-style components written by hand on Radix primitives | The shadcn CLI hung on a hidden prompt in this environment; the resulting components follow the same conventions. |
 | Turbopack (Next.js default) | **webpack** for production builds | Turbopack duplicated shared server code per route (4.8 MiB gzipped, over the 3 MiB free-plan limit). Webpack produces 2.28 MiB. |
-| Plan table in the brief (₱149; 3/20 projects; 10/100 photos; 3/50 quotations) | **₱399 / ₱3,990; Free 2 projects, 2 photos per project, 2 quotations a month; Premium 50 projects, 10 photos per project, unlimited quotations** | Changed at the owner's instruction. The photo limit is now per project instead of a total. |
+| Plan table in the brief (₱149; 3/20 projects; 10/100 photos; 3/50 quotations) | **₱399 / ₱3,990; Free 2 projects, 2 photos per project, 2 quotations a month; Premium unlimited projects, 10 photos per project, unlimited quotations** | Changed at the owner's instruction. The photo limit is now per project instead of a total. |
 | Quotation limit | Enforced on **creating** quotations | PDFs are generated in the browser, so the saved quotation is the unit the server can enforce. Sharing a link or re-downloading a PDF does not use quota. |
 | "Contact / request quotation" emailed only | Saved to a requests inbox **and** emailed; auto-deleted after 180 days | A spam-filtered email no longer loses the lead. |
 | Email + password only | Also Google / Facebook sign-in | Removes the email-verification drop-off. Administrators cannot use it (password + 2FA only). |

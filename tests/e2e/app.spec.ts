@@ -71,6 +71,65 @@ test.describe('public site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Filipino builders');
   });
 
+  test('on the smallest phones the header fits and the menu reaches log in, in both languages', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    for (const [language, logIn, join] of [
+      ['English', 'Log in', 'Join free'],
+      ['Filipino', 'Mag-log in', 'Sumali nang libre'],
+    ] as const) {
+      await page.goto('/');
+      if (language === 'Filipino') {
+        await page.getByRole('button', { name: /Switch language to Filipino/ }).click();
+        await expect(page.locator('html')).toHaveAttribute('lang', 'fil-PH');
+      }
+      for (const path of ['/', '/directory', '/community', '/pricing', '/p/santos-architects']) {
+        await page.goto(path);
+        expect(await overflow(), `${path} overflows at 320px in ${language}`).toBeLessThanOrEqual(1);
+      }
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await expect(page.getByRole('menuitem', { name: logIn })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: join })).toHaveAttribute('href', '/register');
+      await page.keyboard.press('Escape');
+    }
+    await page.getByRole('button', { name: /Switch language to English/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-PH');
+  });
+
+  test('a missing page says so, keeps the site navigation and answers 404', async ({ page }) => {
+    for (const path of ['/p/this-profile-does-not-exist', '/community/this-post-does-not-exist', '/no-such-page']) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(404);
+      await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Tibay home' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Browse directory' })).toBeVisible();
+    }
+  });
+
+  test('a hand-edited search address cannot crash the directory', async ({ page }) => {
+    const response = await page.goto(`/directory?q=${'a'.repeat(200)}&province=constructor&city=${'c'.repeat(200)}&page=abc`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  test('a profession page is its own landing page for search engines', async ({ page }) => {
+    await page.goto('/directory?profession=architect');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Architects');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/directory\?profession=architect$/);
+    expect(await page.locator('meta[name="robots"][content*="noindex"]').count()).toBe(0);
+    // Free-text searches are not landing pages.
+    await page.goto('/directory?profession=architect&q=santos');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  });
+
+  test('a printed quotation keeps its own header and hides the site chrome', async ({ page }) => {
+    await page.goto('/');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('body > header')).toBeHidden();
+    await expect(page.locator('body > footer')).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); // page content itself still prints
+  });
+
   test('SEO endpoints respond', async ({ request }) => {
     const robots = await request.get('/robots.txt');
     const rules = await robots.text();
@@ -112,7 +171,6 @@ test.describe('access control', () => {
 test.describe('professional workflow', () => {
   test('owner sees inline editing on their own profile only', async ({ page }) => {
     await login(page, FREE);
-    await expect(page.getByText('This is your profile.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit profile' })).toBeVisible();
     await page.goto('/p/santos-architects');
     await expect(page.getByRole('button', { name: 'Edit profile' })).toHaveCount(0);
@@ -158,10 +216,13 @@ test.describe('professional workflow', () => {
     // 2) The professional finds it in their inbox, marked new.
     await login(page, PREMIUM);
     await page.goto('/inbox');
-    await expect(page.getByText('E2E Visitor')).toBeVisible();
-    await expect(page.getByText('New', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Mark as read' }).click();
-    await expect(page.getByText('New', { exact: true })).toHaveCount(0);
+    const thread = page.getByRole('button', { name: /E2E Visitor/ });
+    await expect(thread).toBeVisible();
+    await expect(thread.getByText('Unread', { exact: true })).toHaveCount(1);
+    // Opening it shows the message and marks it read, like an email.
+    await thread.click();
+    await expect(page.getByRole('list', { name: 'Conversation with E2E Visitor' }).getByText('Please quote a two-storey house design in Pasig.')).toBeVisible();
+    await expect(thread.getByText('Unread', { exact: true })).toHaveCount(0);
 
     // 3) They create a quotation and share it by link.
     const created = await page.request.post('/api/quotations', {

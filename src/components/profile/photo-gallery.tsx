@@ -32,11 +32,12 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
     <>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {photos.map((photo, i) => (
-          // The cover (first photo) spans the full width; the rest form a grid below it.
+          // The cover (first photo) spans the full width; the rest form a grid below it. It is the largest thing on the
+          // page, so it loads first and without the fade-in the other tiles get.
           <li key={photo.id} className={`overflow-hidden rounded-lg bg-muted ${i === 0 ? 'col-span-2 aspect-[16/9] sm:col-span-3' : 'aspect-[4/3]'}`}>
             <button type="button" onClick={() => setIndex(i)} className="group block size-full" aria-label={`Open photo ${i + 1} of ${photos.length}: ${title}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.url} alt={`${title} — photo ${i + 1}`} loading="lazy" decoding="async" data-fade className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+              <img src={photo.url} alt={`${title} — photo ${i + 1}`} {...(i === 0 ? { loading: 'eager' as const, fetchPriority: 'high' as const } : { loading: 'lazy' as const, 'data-fade': true })} decoding="async" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
             </button>
           </li>
         ))}
@@ -45,7 +46,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
       <DialogPrimitive.Root open={index !== null} onOpenChange={(open) => !open && setIndex(null)}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay data-overlay className="fixed inset-0 z-50 bg-slate-950/90" />
-          <DialogPrimitive.Content className="fixed inset-0 z-50 flex items-center justify-center p-3 outline-none sm:p-8" aria-describedby={undefined}>
+          <DialogPrimitive.Content data-surface="dark" className="fixed inset-0 z-50 flex items-center justify-center p-3 outline-none sm:p-8" aria-describedby={undefined}>
             <DialogPrimitive.Title className="sr-only">
               {title} — photo {(index ?? 0) + 1} of {photos.length}
             </DialogPrimitive.Title>

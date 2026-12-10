@@ -5,6 +5,7 @@ import { recordPaypalFailure, recordPaypalRefund, recordPaypalSale, syncPaypalSu
 import { getDb, schema } from '@/server/db';
 import { getPaypalConfig, getPaypalSubscription, isPaypalSubscriptionId, verifyPaypalWebhook, type PaypalEvent, type PaypalRefund, type PaypalSale } from '@/server/paypal';
 
+const SIGNATURE_HEADERS = ['paypal-auth-algo', 'paypal-cert-url', 'paypal-transmission-id', 'paypal-transmission-sig', 'paypal-transmission-time'];
 const ok = (body: Record<string, unknown> = {}) => Response.json({ received: true, ...body });
 
 /**
@@ -18,6 +19,9 @@ const ok = (body: Record<string, unknown> = {}) => Response.json({ received: tru
  */
 export async function POST(request: Request) {
   if (!getPaypalConfig()) return new Response('PayPal is not configured', { status: 503 });
+  // Anything without PayPal's signature headers is noise from the open internet: refuse it before reading the body or
+  // touching the database, so junk traffic cannot use up database writes or bury real alerts.
+  if (!SIGNATURE_HEADERS.every((name) => request.headers.get(name))) return new Response('Invalid signature', { status: 401 });
   const rawBody = await request.text();
   if (rawBody.length > 500_000) return new Response('Payload too large', { status: 413 });
 

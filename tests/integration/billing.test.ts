@@ -3,11 +3,12 @@ import { authMock, call, count, createProfile, createUser, env, installFetchMock
 
 vi.mock('@/server/auth', () => authMock());
 
+import { POST as adminAction } from '@/app/api/admin/actions/[action]/route';
 import { POST as cancelRoute } from '@/app/api/billing/cancel/route';
 import { POST as activateRoute } from '@/app/api/billing/paypal/activate/route';
 import { POST as createProject } from '@/app/api/projects/route';
 import { POST as webhook } from '@/app/api/webhooks/paypal/route';
-import { runSubscriptionMaintenance } from '@/server/billing';
+import { recordPaypalRefund, runSubscriptionMaintenance, stopPaypalBilling } from '@/server/billing';
 import { getEntitlements } from '@/server/entitlements';
 import type { PaypalSubscription } from '@/server/paypal';
 
@@ -45,6 +46,7 @@ const paidCount = (user: string) => count("SELECT COUNT(*) AS n FROM payments WH
 beforeAll(async () => {
   await setupTestPlatform();
   installFetchMock();
+  await createUser('billing-admin', { role: 'admin', twoFactor: true });
 });
 afterAll(teardownTestPlatform);
 beforeEach(() => {
@@ -112,7 +114,8 @@ describe('webhook authenticity', () => {
 
     expect(await plan(user)).toBe('free');
     expect(await paidCount(user)).toBe(0);
-    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'webhook.signature_invalid'")).toBe(3);
+    // A delivery with no signature headers at all is refused before any database write, so only two are audited.
+    expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'webhook.signature_invalid'")).toBe(2);
   });
 
   it('asks for a retry instead of dropping the event when PayPal cannot verify it', async () => {
@@ -372,6 +375,136 @@ describe('refunds', () => {
     expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', refunded_amount: 10_000 });
     expect(await plan(user)).toBe('premium');
     expect(outbound.paypalCancelled).toEqual([]);
+  });
+});
+
+describe('Tibay ending Premium also ends the PayPal charges', () => {
+  const admin = (action: string, body: unknown) => call(adminAction, { as: 'billing-admin', body, params: { action } });
+  const rejection = async (subscriptionId: string) => (await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'payment.rejected' AND target_id = ?", subscriptionId))?.metadata;
+  const lapse = (user: string) => env.DB.prepare('UPDATE subscriptions SET current_period_end = ? WHERE user_id = ?').bind(Date.now() - DAY, user).run();
+
+  it('refuses a subscription whose payment is below the plan price', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user, { amount: '1.00' });
+    expect((await activate(user, sub.id)).status).toBe(409);
+    await webhook(saleEvent('WH-underpaid', sale(sub, { amount: { total: '1.00', currency: 'PHP' } })));
+    expect(await plan(user)).toBe('free');
+    expect(await subscription(user)).toBeNull();
+    expect(await rejection(sub.id)).toContain('amount_mismatch');
+    expect((await one<{ last_message: string }>("SELECT last_message FROM alerts WHERE kind = 'payment_rejected'"))?.last_message).toContain(sub.id);
+  });
+
+  it('admin revoke cancels at PayPal and cannot be undone by the member or a later webhook', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    expect(await plan(user)).toBe('premium');
+
+    expect((await admin('subscription.revoke', { userId: user })).status).toBe(200);
+    expect(outbound.paypalCancelled).toEqual([sub.id]);
+    expect(await subscription(user)).toMatchObject({ status: 'revoked', provider_subscription_id: null });
+
+    await activate(user, sub.id); // the member re-posting their subscription id
+    await webhook(subscriptionEvent('WH-after-revoke', 'UPDATED', sub));
+    expect(await plan(user)).toBe('free');
+    expect((await subscription(user))?.status).toBe('revoked');
+  });
+
+  it('changes nothing when PayPal cannot be reached for a revoke', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    outbound.paypalDown = true;
+    expect((await admin('subscription.revoke', { userId: user })).status).toBe(502);
+    outbound.paypalDown = false;
+    expect(await plan(user)).toBe('premium');
+    expect((await subscription(user))?.provider_subscription_id).toBe(sub.id);
+  });
+
+  it('banning a member stops their PayPal subscription and later charges are refused', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    expect((await admin('user.ban', { userId: user, reason: 'fraud' })).status).toBe(200);
+    expect(outbound.paypalCancelled).toEqual([sub.id]);
+    expect((await subscription(user))?.provider_subscription_id).toBeNull();
+
+    const again = paypalSubscription(user); // a subscription somehow created for the banned account
+    await webhook(saleEvent('WH-banned', sale(again)));
+    expect(await rejection(again.id)).toContain('banned_user');
+  });
+
+  it('stops billing before an account is deleted, and alerts if a deleted account is still charged', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    expect(await stopPaypalBilling(user, 'Tibay account deleted')).toBe(sub.id);
+    expect(outbound.paypalCancelled).toEqual([sub.id]);
+    expect((await subscription(user))?.provider_subscription_id).toBeNull();
+    expect(await stopPaypalBilling(user, 'Tibay account deleted')).toBeNull(); // nothing left to cancel
+
+    const orphan = paypalSubscription('deleted-account');
+    await webhook(saleEvent('WH-orphan', sale(orphan)));
+    expect(await rejection(orphan.id)).toContain('unknown_user');
+    expect((await one<{ last_message: string }>("SELECT last_message FROM alerts WHERE kind = 'payment_rejected'"))?.last_message).toContain(orphan.id);
+  });
+
+  it('leaves the PayPal link in place when the cancellation fails, so deletion can be refused', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    outbound.paypalDown = true;
+    await expect(stopPaypalBilling(user, 'Tibay account deleted')).rejects.toThrow();
+    outbound.paypalDown = false;
+    expect((await subscription(user))?.provider_subscription_id).toBe(sub.id);
+  });
+
+  it('keeps the first subscription and cancels a second one paid for the same account', async () => {
+    const user = await buyer();
+    const first = paypalSubscription(user);
+    await activate(user, first.id);
+    const second = paypalSubscription(user);
+    expect((await activate(user, second.id)).status).toBe(409);
+    expect(outbound.paypalCancelled).toEqual([second.id]);
+    expect((await subscription(user))?.provider_subscription_id).toBe(first.id);
+    expect(await plan(user)).toBe('premium');
+  });
+
+  it('does not downgrade a paying member when the renewal webhook never arrived', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    await lapse(user); // our record says the period ended yesterday; PayPal's shows the renewal was paid
+    outbound.emails.length = 0;
+    await runSubscriptionMaintenance();
+    expect((await subscription(user))?.status).toBe('active');
+    expect(await plan(user)).toBe('premium');
+    expect(outbound.emails.some((e) => e.to[0] === `${user}@tibay.test`)).toBe(false);
+  });
+
+  it('does not announce an ending it could not confirm with PayPal', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    await activate(user, sub.id);
+    await lapse(user);
+    outbound.emails.length = 0;
+    outbound.paypalDown = true;
+    await runSubscriptionMaintenance();
+    outbound.paypalDown = false;
+    expect((await subscription(user))?.status).toBe('active');
+    expect(outbound.emails.some((e) => e.to[0] === `${user}@tibay.test`)).toBe(false);
+  });
+
+  it('counts one partial refund once however many times it is delivered', async () => {
+    const user = await buyer();
+    const sub = paypalSubscription(user);
+    const charge = sale(sub);
+    await webhook(saleEvent('WH-twice-refunded', charge));
+    const refund = { id: 'REFUND-TWICE', sale_id: charge.id, amount: { total: '200.00', currency: 'PHP' } };
+    await Promise.all([recordPaypalRefund(refund), recordPaypalRefund(refund)]);
+    await recordPaypalRefund(refund);
+    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', refunded_amount: 20_000 });
+    expect(await plan(user)).toBe('premium');
   });
 });
 

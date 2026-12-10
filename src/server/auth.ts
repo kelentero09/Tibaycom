@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, captcha, twoFactor } from 'better-auth/plugins';
 import { audit } from './audit';
@@ -46,6 +47,21 @@ export const getAuth = () => {
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       password: { hash: hashPassword, verify: verifyPassword },
+      // Signing up with an address that already has an account answers exactly like a new sign-up (so nobody can
+      // probe who is a member) — which would leave the real owner waiting for a confirmation link that never comes.
+      onExistingUserSignUp: async ({ user }) => {
+        await sendEmail({
+          to: user.email,
+          subject: 'You already have a Tibay account',
+          heading: 'You already have an account',
+          paragraphs: [
+            'Someone — probably you — just tried to create a Tibay account with this email address, but one already exists.',
+            'Log in instead. If you signed up with Google or Facebook, use that button. If you forgot your password, you can reset it from the login page.',
+            'If this was not you, you can ignore this email: nothing was changed.',
+          ],
+          action: { label: 'Log in', url: `${env.PUBLIC_SITE_URL}/login` },
+        });
+      },
       sendResetPassword: async ({ user, url }) => {
         await sendEmail({
           to: user.email,
@@ -73,8 +89,17 @@ export const getAuth = () => {
     user: {
       deleteUser: {
         enabled: true,
-        // Remove the user's images from R2 first; database rows cascade from the user record.
+        // Stop PayPal first: once the account is gone nothing links the subscription to anyone, and it would keep
+        // charging. If PayPal cannot be reached the deletion is refused, so the member can retry or cancel there.
+        // Then remove the user's images from R2; database rows cascade from the user record.
         beforeDelete: async (user) => {
+          try {
+            const { stopPaypalBilling } = await import('./billing');
+            await stopPaypalBilling(user.id, 'Tibay account deleted');
+          } catch (error) {
+            console.error('[auth] PayPal cancellation failed before account deletion', error);
+            throw new APIError('BAD_GATEWAY', { message: 'We could not reach PayPal to stop your Premium payments, so your account was not deleted. Please try again in a few minutes, or cancel the subscription in your PayPal account first.' });
+          }
           await deleteUserImages(user.id);
           await audit({ actorId: user.id, actorType: 'user', action: 'account.deleted' });
         },
@@ -85,8 +110,9 @@ export const getAuth = () => {
       ...(social.facebook ? { facebook: { clientId: optionalEnv('FACEBOOK_CLIENT_ID')!, clientSecret: optionalEnv('FACEBOOK_CLIENT_SECRET')! } } : {}),
     },
     account: {
-      // A Google/Facebook login with the same verified email signs into the existing account instead of creating a duplicate.
-      accountLinking: { enabled: true, trustedProviders: ['google', 'facebook'] },
+      // A social login with the same email signs into the existing account instead of creating a duplicate. Google always
+      // verifies addresses, so it is trusted outright; Facebook is linked only when it reports the email as verified.
+      accountLinking: { enabled: true, trustedProviders: ['google'] },
     },
     databaseHooks: {
       account: {

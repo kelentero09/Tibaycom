@@ -1,13 +1,12 @@
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/misc';
+import { ErrorState } from '@/components/error-state';
 
-export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+/** Fallback for failures outside the site and admin layouts (each of those has its own boundary that keeps its navigation). */
+export default function ErrorPage(props: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main className="container-page flex flex-1 items-center justify-center py-20">
-      <EmptyState className="w-full max-w-md border-none" icon={<TriangleAlert />} title="Something went wrong" description="An unexpected error occurred. Please try again." action={<Button onClick={reset}>Try again</Button>} />
+    <main className="flex flex-1">
+      <ErrorState {...props} />
     </main>
   );
 }

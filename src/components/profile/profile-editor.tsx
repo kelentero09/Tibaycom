@@ -14,7 +14,7 @@ import { ProfessionPicker } from '../profession-picker';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { Field, Input, Select, Textarea } from '../ui/form';
-import { Alert } from '../ui/misc';
+import { FormError } from '../ui/form-error';
 
 export type EditableProfile = ProfileUpdateInput;
 
@@ -67,7 +67,7 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
       </DialogTrigger>
       <DialogContent title="Edit profile" description="Changes appear on your public page right away." className="sm:max-w-2xl">
         <form onSubmit={save} className="grid gap-5" noValidate>
-          {error && <Alert variant="destructive">{error}</Alert>}
+          <FormError message={error} />
           <IntentPicker value={form.intent} onChange={(v) => set('intent', v)} legend="I am on Tibay because…" idPrefix="pe-intent" />
           <Field label={professional ? 'Business or display name' : 'Your name'} htmlFor="pe-name" required>
             <Input id="pe-name" value={form.businessName} maxLength={80} onChange={(e) => set('businessName', e.target.value)} />

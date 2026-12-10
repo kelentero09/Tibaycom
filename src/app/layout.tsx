@@ -18,9 +18,10 @@ export const metadata: Metadata = {
 };
 
 // Self-hosted at build time (no request to Google from the browser). Barlow is a signage-style grotesque: the
-// regular cut for text, the condensed cut for titles. `latin-ext` carries ñ and the peso sign.
-const barlow = Barlow({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700'], variable: '--font-barlow', display: 'swap' });
-const barlowCondensed = Barlow_Condensed({ subsets: ['latin', 'latin-ext'], weight: ['600', '700'], variable: '--font-barlow-condensed', display: 'swap' });
+// regular cut for text, the condensed cut for titles. Only the Latin files are preloaded (six instead of twelve
+// high-priority downloads before first paint); the extended set, which carries the peso sign, loads when first used.
+const barlow = Barlow({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-barlow', display: 'swap' });
+const barlowCondensed = Barlow_Condensed({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-barlow-condensed', display: 'swap' });
 
 export const viewport: Viewport = { themeColor: '#0f2a47', width: 'device-width', initialScale: 1 };
 

@@ -176,10 +176,10 @@ export async function MemberHome({ user }: { user: { id: string; name: string } 
             {pros.length === 0 ? (
               <p className="text-sm text-muted-foreground">No professionals listed yet.</p>
             ) : (
-              <ul className="grid gap-3">
+              <ul className="grid grid-cols-1 gap-3">
                 {pros.map((pro) => (
                   <li key={pro.id}>
-                    <ProfessionalCard pro={pro} />
+                    <ProfessionalCard pro={pro} headingLevel="h3" />
                   </li>
                 ))}
               </ul>

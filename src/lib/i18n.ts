@@ -20,6 +20,12 @@ const en = {
     terms: 'Terms of Service',
     rights: 'All rights reserved.',
   },
+  consent: {
+    message: 'May Tibay use the Meta Pixel to measure its Facebook and Instagram ads? It stays off unless you accept.',
+    accept: 'Accept',
+    decline: 'No thanks',
+    privacy: 'Privacy Policy',
+  },
   home: {
     badge: 'Made for Filipino builders',
     title: 'The online home of Filipino builders.',
@@ -101,6 +107,12 @@ const fil: Dictionary = {
     privacy: 'Patakaran sa Privacy',
     terms: 'Mga Tuntunin',
     rights: 'Lahat ng karapatan ay nakalaan.',
+  },
+  consent: {
+    message: 'Puwede bang gamitin ng Tibay ang Meta Pixel para masukat ang mga ad nito sa Facebook at Instagram? Naka-off ito hangga’t hindi ka pumapayag.',
+    accept: 'Payag ako',
+    decline: 'Huwag na lang',
+    privacy: 'Privacy Policy',
   },
   home: {
     badge: 'Gawa para sa mga Pilipinong builder',

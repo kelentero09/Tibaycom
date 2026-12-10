@@ -7,10 +7,10 @@ import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown';
 
-type Props = { name: string; email: string; username: string | null; isAdmin: boolean; newInquiries: number; /** Replies to requests this member sent, not yet read. */ unreadReplies?: number };
+type Props = { name: string; email: string; username: string | null; isAdmin: boolean; newInquiries: number; /** Replies to requests this member sent, not yet read. */ unreadReplies?: number; /** False for homeowners, who never receive quotation requests. */ takesRequests?: boolean };
 
 /** The only "account navigation" in the product — there is deliberately no separate customer dashboard. */
-export function UserMenu({ name, email, username, isAdmin, newInquiries, unreadReplies = 0 }: Props) {
+export function UserMenu({ name, email, username, isAdmin, newInquiries, unreadReplies = 0, takesRequests = true }: Props) {
   const router = useRouter();
   const signOut = async () => {
     const { error } = await authClient.signOut();
@@ -24,7 +24,7 @@ export function UserMenu({ name, email, username, isAdmin, newInquiries, unreadR
     <DropdownMenu>
       <DropdownMenuTrigger
         className="relative flex size-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90 active:scale-95"
-        aria-label={newInquiries > 0 ? `Account menu, ${newInquiries} new request${newInquiries === 1 ? '' : 's'}` : 'Account menu'}
+        aria-label={['Account menu', newInquiries > 0 && `${newInquiries} new request${newInquiries === 1 ? '' : 's'}`, unreadReplies > 0 && `${unreadReplies} unread repl${unreadReplies === 1 ? 'y' : 'ies'}`].filter(Boolean).join(', ')}
       >
         {initial}
         {newInquiries + unreadReplies > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" aria-hidden />}
@@ -36,7 +36,7 @@ export function UserMenu({ name, email, username, isAdmin, newInquiries, unreadR
             <UserRound aria-hidden /> {username ? 'My profile' : 'Create my profile'}
           </Link>
         </DropdownMenuItem>
-        {username && (
+        {username && takesRequests && (
           <DropdownMenuItem asChild>
             <Link href="/inbox">
               <Inbox aria-hidden /> Requests

@@ -105,7 +105,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const now = currentTime();
   // The community APIs need an active profile, so only then can the viewer heart or comment.
   const viewerCanInteract = !!viewerProfile && viewerProfile.status === 'active';
-  const atProjectLimit = projects.length >= entitlements.limits.projects;
+  const atProjectLimit = entitlements.limits.projects !== null && projects.length >= entitlements.limits.projects;
   const services = [...new Set([...specializations, ...profile.services])];
   const completed = projects.filter((p) => p.status === 'completed').length;
   const ongoing = projects.filter((p) => p.status === 'ongoing').length;
@@ -273,7 +273,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
       {/* Section navigation, like a company website */}
       {nav.length > 2 && (
-        <nav aria-label="Page sections" className="sticky top-14 z-20 mt-6 border-y bg-background/90 backdrop-blur">
+        <nav aria-label="Page sections" className="sticky top-[var(--header-h)] z-20 mt-6 border-y bg-background/90 backdrop-blur">
           <ul className="container-page flex gap-1 overflow-x-auto py-1.5 text-sm">
             {nav.map((n) => (
               <li key={n.id}>
@@ -319,7 +319,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
         {professional && services.length > 0 && (
           <Section id="services" eyebrow="What we do" title="Services">
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {services.map((service) => (
                 <li key={service} className="flex items-center gap-3 rounded-xl border bg-background p-4 shadow-card">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
@@ -348,14 +348,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             ) : editing && entitlements.plan === 'free' && atProjectLimit ? (
               <UpgradeBanner
                 title={`You’ve used all ${entitlements.limits.projects} project slots.`}
-                body={`Clients choose builders who show more finished work. Premium shows up to ${premiumLimits?.projects ?? 50} projects with ${premiumLimits?.photosPerProject ?? 10} photos each.`}
+                body={`Clients choose builders who show more finished work. Premium shows ${premiumLimits && premiumLimits.projects !== null ? `up to ${premiumLimits.projects} projects` : 'unlimited projects'} with ${premiumLimits?.photosPerProject ?? 10} photos each.`}
                 cta="Add more projects"
               />
             ) : null}
             {projects.length === 0 ? (
               <EmptyState icon={<FolderOpen />} title="No projects yet" description={editing ? 'Add your first project with photos — profiles with projects get far more inquiries.' : 'No projects have been added yet.'} />
             ) : (
-              <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {projects.map((project) => {
                   const coverPhoto = imageUrl(project.photos[0]?.key ?? null);
                   const period = projectPeriod(project);
@@ -430,7 +430,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             {posts.length === 0 ? (
               <EmptyState icon={<MessagesSquare />} title="No posts yet" description="Share site updates, finished work or what you are looking for in the community — your posts appear here." />
             ) : (
-              <ul className="grid gap-4 lg:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {posts.map((post) => (
                   <li key={post.id}>
                     <PostCard post={post} viewer={{ signedIn: viewerCanInteract && !preview, isAuthor: editing && post.authorUserId === viewerId }} />
@@ -489,13 +489,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         {canInquire && (
           <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden" data-no-print>
             {telHref && (
-              <Button asChild variant="outline" size="lg" className="shrink-0">
+              <Button asChild variant="outline" size="lg" className="shrink-0 max-[359px]:px-4">
                 <a href={telHref} aria-label={`Call ${profile.businessName}`}>
                   <Phone aria-hidden /> Call
                 </a>
               </Button>
             )}
-            <div className="flex-1 [&>button]:w-full">
+            {/* On the narrowest phones (320px) the two buttons at full size are wider than the screen. */}
+            <div className="min-w-0 flex-1 [&>button]:w-full max-[359px]:[&>button]:px-3 max-[359px]:[&>button]:text-sm">
               <InquiryDialog username={profile.username} businessName={profile.businessName} siteKey={env.TURNSTILE_SITE_KEY} />
             </div>
           </div>

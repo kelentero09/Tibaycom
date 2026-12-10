@@ -26,15 +26,15 @@ export function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return <div aria-hidden className={cn('skeleton-shimmer rounded-md', className)} {...props} />;
 }
 
-type StateProps = { icon?: React.ReactNode; title: string; description?: string; action?: React.ReactNode; className?: string };
+type StateProps = { icon?: React.ReactNode; title: string; description?: string; action?: React.ReactNode; className?: string; titleAs?: 'p' | 'h1' | 'h2' };
 
-/** Shared empty / error state block. */
-export function EmptyState({ icon, title, description, action, className }: StateProps) {
+/** Shared empty / error state block. `titleAs="h1"` when the block is the whole page (error, not found). */
+export function EmptyState({ icon, title, description, action, className, titleAs: Title = 'p' }: StateProps) {
   return (
     <div className={cn('flex animate-fade-in flex-col items-center gap-3 rounded-xl border border-dashed bg-subtle/50 px-6 py-12 text-center', className)}>
       {icon && <div className="flex size-11 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-5">{icon}</div>}
       <div className="grid gap-1">
-        <p className="font-medium">{title}</p>
+        <Title className="font-sans text-base font-medium tracking-normal">{title}</Title>
         {description && <p className="mx-auto max-w-sm text-sm text-muted-foreground">{description}</p>}
       </div>
       {action}

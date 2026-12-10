@@ -46,6 +46,7 @@ export default async function PostPage({ params }: Props) {
       <Link href="/community" className="inline-flex items-center gap-1.5 justify-self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Community
       </Link>
+      <h1 className="sr-only">Post by {post.author.businessName}</h1>
       <PostCard post={post} viewer={{ signedIn: canInteract, isAuthor: post.authorUserId === viewerId }} linkToPost={false} />
       <section className="grid gap-4 rounded-xl border bg-background p-4 shadow-card sm:p-5" aria-labelledby="comments-heading">
         <h2 id="comments-heading" className="font-semibold">

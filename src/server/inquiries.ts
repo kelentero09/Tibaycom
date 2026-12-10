@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, getEnv, newId, schema } from './db';
 import { sendEmail } from './email';
@@ -96,7 +97,9 @@ export async function replyAsPro(profileId: string, inquiryId: string, body: str
     token = (await db.select({ t: inquiries.threadToken }).from(inquiries).where(eq(inquiries.id, inquiryId)).get())?.t ?? token;
   }
   const message = await appendMessage(inquiryId, 'pro', body);
-  const to = emailFromContact(row.inquiry.contact);
+  // Reply by email to the address they gave; a signed-in sender who gave a phone number is reached at their account email.
+  let to = emailFromContact(row.inquiry.contact);
+  if (!to && row.inquiry.senderUserId) to = (await db.select({ email: user.email }).from(user).where(eq(user.id, row.inquiry.senderUserId)).get())?.email ?? null;
   let emailed = false;
   if (to)
     emailed = await sendEmail({
@@ -157,10 +160,10 @@ export async function listSentRequests(userId: string) {
   return rows.map((r) => ({ ...r, unread: r.lastProReplyAt != null && (!r.clientReadAt || r.lastProReplyAt > r.clientReadAt.getTime()) }));
 }
 
-export async function countUnreadSentRequests(userId: string) {
+export const countUnreadSentRequests = cache(async (userId: string) => {
   const row = await getDb().get<{ n: number }>(sql`
     SELECT COUNT(*) AS n FROM inquiries i
     WHERE i.sender_user_id = ${userId}
       AND EXISTS (SELECT 1 FROM inquiry_messages m WHERE m.inquiry_id = i.id AND m.sender = 'pro' AND m.created_at > COALESCE(i.client_read_at, 0))`);
   return row?.n ?? 0;
-}
+});

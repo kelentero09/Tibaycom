@@ -49,6 +49,9 @@
         "EMAIL_FROM": "Tibay <no-reply@example.com>",
         // Real Turnstile widget "Tibay" (managed), allowed for the workers.dev hostname only.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGljqm14SUQ75LXf",
+        // Meta (Facebook) Pixel. Uncomment and paste the Pixel ID (digits only, from Meta Events Manager) to
+        // turn it on; visitors are still asked before anything is sent. Leave it out to keep the pixel off.
+        // "META_PIXEL_ID": "000000000000000",
         // SANDBOX plans (created by scripts/paypal-sandbox-setup.mjs): no real money. Going live means
         // switching these three to "live" and the live plan ids above, plus a live app's secrets.
         "PAYPAL_ENV": "sandbox",

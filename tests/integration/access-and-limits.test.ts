@@ -167,7 +167,7 @@ describe('plan limits cannot be bypassed', () => {
     expect((await env.BUCKET.list({ prefix: 'project/carol/' })).objects).toHaveLength(4);
   });
 
-  it('gives Premium 50 projects, 10 photos per project and unlimited quotations', async () => {
+  it('gives Premium unlimited projects, 10 photos per project and unlimited quotations', async () => {
     await createUser('prem');
     await createProfile('prem');
     await setSubscription('prem', { endsInDays: 30 });
@@ -181,11 +181,11 @@ describe('plan limits cannot be bypassed', () => {
     expect(quotes.every((r) => r.status === 200)).toBe(true);
     expect(new Set(quotes.map((r) => r.data.number)).size).toBe(12); // still numbered uniquely under concurrency
 
-    // 50 projects: fill to the limit directly, then the API must refuse the 51st.
+    // Unlimited projects: well past the old limit of 50, the API still accepts another.
     const now = Date.now();
-    for (let i = 0; i < 49; i++) await env.DB.prepare("INSERT INTO projects (id, profile_id, title, created_at, updated_at) VALUES (?, 'profile-prem', 'Bulk', ?, ?)").bind(`bulk-${i}`, now, now).run();
-    expect((await call(createProject, { as: 'prem', body: project })).status).toBe(402);
-    expect(await count("SELECT COUNT(*) AS n FROM projects WHERE profile_id = 'profile-prem'")).toBe(50);
+    for (let i = 0; i < 60; i++) await env.DB.prepare("INSERT INTO projects (id, profile_id, title, created_at, updated_at) VALUES (?, 'profile-prem', 'Bulk', ?, ?)").bind(`bulk-${i}`, now, now).run();
+    expect((await call(createProject, { as: 'prem', body: project })).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM projects WHERE profile_id = 'profile-prem'")).toBe(62);
   });
 
   it('refuses the Premium-only cover photo on Free but allows avatar and logo', async () => {
@@ -293,6 +293,23 @@ describe('malicious uploads', () => {
     const avatar = (await one<{ avatar_key: string }>("SELECT avatar_key FROM profiles WHERE user_id = 'bob'"))!.avatar_key;
     expect(await env.BUCKET.head(avatar)).not.toBeNull();
     expect(await count("SELECT COUNT(*) AS n FROM project_photos WHERE profile_id = 'profile-carol'")).toBe(4);
+  });
+
+  it('cleans a bucket with far more old objects than one database statement can take', async () => {
+    // 120 orphans: enough that an un-chunked (or wrongly chunked) lookup exceeds D1's 100-parameter limit.
+    const keys = Array.from({ length: 120 }, (_, i) => `u/bob/orphan-${String(i).padStart(3, '0')}.webp`);
+    for (const key of keys) await env.BUCKET.put(key, new Uint8Array([1]));
+    vi.useFakeTimers({ now: Date.now() + 2 * 86_400_000, toFake: ['Date'] });
+    let result: { scanned: number; deleted: number };
+    try {
+      result = await cleanupOrphanedImages();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(result.deleted).toBe(120);
+    expect(await env.BUCKET.head(keys[0]!)).toBeNull();
+    const avatar = (await one<{ avatar_key: string }>("SELECT avatar_key FROM profiles WHERE user_id = 'bob'"))!.avatar_key;
+    expect(await env.BUCKET.head(avatar)).not.toBeNull(); // referenced images survive
   });
 });
 

@@ -235,7 +235,7 @@ export const projectUpdates = sqliteTable(
     createdAt: ts('created_at').notNull().default(now),
     updatedAt: ts('updated_at').notNull().default(now),
   },
-  (t) => [index('project_updates_project_idx').on(t.projectId, t.date)],
+  (t) => [index('project_updates_project_idx').on(t.projectId, t.date), index('project_updates_profile_idx').on(t.profileId), index('project_updates_photo_idx').on(t.photoId)],
 );
 
 /* ------------------------------------------------------------------ */
@@ -268,6 +268,7 @@ export const posts = sqliteTable(
     index('posts_kind_idx').on(t.kind, t.createdAt),
     index('posts_province_idx').on(t.province, t.createdAt),
     index('posts_profile_idx').on(t.profileId, t.createdAt),
+    index('posts_project_idx').on(t.projectId),
   ],
 );
 
@@ -286,7 +287,7 @@ export const postPhotos = sqliteTable(
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: ts('created_at').notNull().default(now),
   },
-  (t) => [index('post_photos_post_idx').on(t.postId, t.sortOrder)],
+  (t) => [index('post_photos_post_idx').on(t.postId, t.sortOrder), index('post_photos_profile_idx').on(t.profileId)],
 );
 
 export const postHearts = sqliteTable(
@@ -319,7 +320,7 @@ export const postComments = sqliteTable(
       .default('active'),
     createdAt: ts('created_at').notNull().default(now),
   },
-  (t) => [index('post_comments_post_idx').on(t.postId, t.createdAt)],
+  (t) => [index('post_comments_post_idx').on(t.postId, t.createdAt), index('post_comments_profile_idx').on(t.profileId)],
 );
 
 /** In-app notifications (read on page load; no realtime push). */
@@ -336,7 +337,13 @@ export const notifications = sqliteTable(
     readAt: ts('read_at'),
     createdAt: ts('created_at').notNull().default(now),
   },
-  (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)],
+  (t) => [
+    index('notifications_user_idx').on(t.userId, t.createdAt),
+    // The unread count runs on every signed-in page: a small index of just the unread rows answers it directly.
+    index('notifications_unread_idx').on(t.userId).where(sql`${t.readAt} IS NULL`),
+    index('notifications_post_idx').on(t.postId),
+    index('notifications_actor_idx').on(t.actorProfileId),
+  ],
 );
 
 /* ------------------------------------------------------------------ */
@@ -526,7 +533,7 @@ export const reports = sqliteTable(
     resolvedAt: ts('resolved_at'),
     createdAt: ts('created_at').notNull().default(now),
   },
-  (t) => [index('reports_status_idx').on(t.status, t.createdAt)],
+  (t) => [index('reports_status_idx').on(t.status, t.createdAt), index('reports_profile_idx').on(t.profileId), index('reports_post_idx').on(t.postId), index('reports_comment_idx').on(t.commentId), index('reports_review_idx').on(t.reviewId)],
 );
 
 /** Quotation requests sent by visitors from a public profile. Kept so a lead survives a lost email; purged after 180 days. */

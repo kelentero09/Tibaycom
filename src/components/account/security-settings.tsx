@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 import { ConfirmDialog } from '../ui/dialog';
 import { Field, Input } from '../ui/form';
 import { Alert, Badge } from '../ui/misc';
+import { FormError } from '../ui/form-error';
 
 export function ChangePasswordCard() {
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function ChangePasswordCard() {
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid max-w-sm gap-4" noValidate>
-          {error && <Alert variant="destructive">{error}</Alert>}
+          <FormError message={error} />
           <Field label="Current password" htmlFor="pw-current">
             <Input id="pw-current" name="current" type="password" required autoComplete="current-password" />
           </Field>
@@ -105,7 +106,7 @@ export function TwoFactorCard({ enabled, required }: { enabled: boolean; require
       </CardHeader>
       <CardContent className="grid gap-4">
         {required && !enabled && !done && <Alert variant="warning">Administrator accounts must turn on two-factor authentication before opening the admin area.</Alert>}
-        {error && <Alert variant="destructive">{error}</Alert>}
+        <FormError message={error} />
         {setup ? (
           <div className="grid gap-4">
             {!done && (

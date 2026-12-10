@@ -12,7 +12,7 @@ const rows: { label: string; value: (limits: PlanLimits) => string | boolean }[]
   { label: 'Profile QR code', value: () => true },
   { label: 'Requests inbox', value: () => true },
   { label: 'Shareable quotation links', value: () => true },
-  { label: 'Portfolio projects', value: (l) => String(l.projects) },
+  { label: 'Portfolio projects', value: (l) => formatQuota(l.projects) },
   { label: 'Photos per project', value: (l) => String(l.photosPerProject) },
   { label: 'Project timeline updates', value: (l) => `${l.updatesPerProject} per project` },
   { label: 'Community posts', value: (l) => (l.postsPerDay === null ? 'Unlimited' : `${l.postsPerDay} / day`) },
@@ -35,13 +35,15 @@ type Props = { config: PlanConfig; freeHref: string; premiumHref: string; labels
 export function PricingTable({ config, freeHref, premiumHref, labels, compact }: Props) {
   const { monthly, annual } = config.pricing;
   const savings = monthly * 12 - annual;
-  const highlights = (limits: PlanLimits) => [`${limits.projects} projects · ${limits.photosPerProject} photos each`, limits.quotationsPerMonth === null ? `${formatQuota(null)} quotations` : `${limits.quotationsPerMonth} quotations / month`, limits.postsPerDay === null ? 'Unlimited community posts' : `${limits.postsPerDay} community posts / day`];
+  // On its own page the plan names sit directly under the page title; on the home page they are inside a titled section.
+  const Heading = compact ? 'h3' : 'h2';
+  const highlights = (limits: PlanLimits) => [`${formatQuota(limits.projects)} projects ·${limits.photosPerProject} photos each`, limits.quotationsPerMonth === null ? `${formatQuota(null)} quotations` : `${limits.quotationsPerMonth} quotations / month`, limits.postsPerDay === null ? 'Unlimited community posts' : `${limits.postsPerDay} community posts / day`];
   return (
     <div className="grid gap-8">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid content-start gap-4 rounded-2xl border bg-background p-6 shadow-card">
           <div>
-            <h3 className="text-lg font-semibold">{labels.free}</h3>
+            <Heading className="font-sans text-lg font-semibold tracking-normal">{labels.free}</Heading>
             <p className="text-sm text-muted-foreground">{labels.freeBody}</p>
           </div>
           <p className="text-4xl font-semibold tracking-tight">
@@ -64,7 +66,7 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
           </Badge>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="text-lg font-semibold">{labels.premium}</h3>
+              <Heading className="font-sans text-lg font-semibold tracking-normal">{labels.premium}</Heading>
               <p className="text-sm text-muted-foreground">{labels.premiumBody}</p>
             </div>
             {savings > 0 && <Badge variant="success">−{formatPHP(savings).replace('.00', '')} / yr</Badge>}
@@ -89,17 +91,17 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
       </div>
       {!compact && (
         <div className="overflow-x-auto rounded-xl border shadow-card">
-          <table className="w-full min-w-[28rem] text-sm">
+          <table className="w-full text-sm">
             <caption className="sr-only">Plan comparison</caption>
             <thead>
               <tr className="border-b bg-subtle text-left">
-                <th scope="col" className="p-4 font-medium">
+                <th scope="col" className="p-3 font-medium sm:p-4">
                   Feature
                 </th>
-                <th scope="col" className="w-28 p-4 text-center font-medium">
+                <th scope="col" className="w-20 p-3 text-center font-medium sm:w-28 sm:p-4">
                   {labels.free}
                 </th>
-                <th scope="col" className="w-28 p-4 text-center font-medium">
+                <th scope="col" className="w-20 p-3 text-center font-medium sm:w-28 sm:p-4">
                   {labels.premium}
                 </th>
               </tr>
@@ -107,13 +109,13 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
             <tbody>
               {rows.map((row) => (
                 <tr key={row.label} className="border-b last:border-0 hover:bg-subtle/60">
-                  <th scope="row" className="p-4 text-left font-normal">
+                  <th scope="row" className="p-3 text-left font-normal sm:p-4">
                     {row.label}
                   </th>
-                  <td className="p-4 text-center">
+                  <td className="p-3 text-center sm:p-4">
                     <Cell value={row.value(config.limits.free)} />
                   </td>
-                  <td className="p-4 text-center">
+                  <td className="p-3 text-center sm:p-4">
                     <Cell value={row.value(config.limits.premium)} />
                   </td>
                 </tr>

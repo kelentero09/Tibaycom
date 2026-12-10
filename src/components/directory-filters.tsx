@@ -14,13 +14,23 @@ type Filters = { q: string; intent: string; profession: string; specialization: 
 export function DirectoryFilters({ initial }: { initial: Filters }) {
   const router = useRouter();
   const [filters, setFilters] = useState(initial);
-  const [expanded, setExpanded] = useState(false);
-  const [pending, startTransition] = useTransition();
+  // The form stays mounted across searches (so the panel stays open and the focused control keeps focus); when the
+  // address changes by other means — Back, a profession link — the fields follow it.
+  const initialKey = JSON.stringify(initial);
+  const [syncedKey, setSyncedKey] = useState(initialKey);
+  if (syncedKey !== initialKey) {
+    setSyncedKey(initialKey);
+    setFilters(initial);
+  }
   const activeCount = [filters.intent, filters.profession, filters.specialization, filters.province, filters.city].filter(Boolean).length;
+  // On a phone the filters are collapsed by default — but not while some are in use, or they would look lost.
+  const [expanded, setExpanded] = useState(activeCount > 0);
+  const [pending, startTransition] = useTransition();
 
   const apply = (next: Filters) => {
     const params = new URLSearchParams(Object.entries(next).filter(([, value]) => value));
-    startTransition(() => router.push(`/directory${params.size ? `?${params}` : ''}`));
+    // replace + no scroll: refining a search is one step in history, and the page does not jump back to the top.
+    startTransition(() => router.replace(`/directory${params.toString() ? `?${params}` : ''}`, { scroll: false }));
   };
   const update = (patch: Partial<Filters>) => {
     const next = { ...filters, ...patch };
@@ -33,6 +43,7 @@ export function DirectoryFilters({ initial }: { initial: Filters }) {
     <form
       role="search"
       aria-label="Search professionals"
+      aria-busy={pending || undefined}
       className="grid gap-3 rounded-xl border bg-background p-4 shadow-card"
       onSubmit={(e) => {
         e.preventDefault();
@@ -40,7 +51,8 @@ export function DirectoryFilters({ initial }: { initial: Filters }) {
       }}
     >
       <div className="flex gap-2">
-        <div className="relative flex-1">
+        {/* min-w-0: a text field has a built-in minimum width that, with the button beside it, is wider than a 320px phone. */}
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input aria-label="Search by name" placeholder="Search by business name" className="pl-9" value={filters.q} maxLength={60} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
         </div>

@@ -108,7 +108,7 @@ export const adminLists = {
 } satisfies Record<string, (p: ListParams) => Promise<{ rows: Row[]; hasMore: boolean }>>;
 
 export type AdminResource = keyof typeof adminLists;
-export const isAdminResource = (value: string): value is AdminResource => value in adminLists;
+export const isAdminResource = (value: string): value is AdminResource => Object.hasOwn(adminLists, value);
 
 /** RFC 4180 CSV with spreadsheet formula-injection protection (cells starting with = + - @ are prefixed). */
 export function toCsv(rows: Row[]): string {

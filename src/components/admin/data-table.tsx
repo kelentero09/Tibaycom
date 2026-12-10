@@ -104,7 +104,7 @@ export function DataTable({ columns, rows, actions = [], page, hasMore, searchPl
     const params = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(patch)) if (value) params.set(key, value); else params.delete(key);
     if (!('page' in patch)) params.delete('page');
-    router.push(`${pathname}${params.size ? `?${params}` : ''}`);
+    router.push(`${pathname}${params.toString() ? `?${params}` : ''}`);
   };
 
   const columnDefs = useMemo<ColumnDef<typeof features, TableRow>[]>(
@@ -160,7 +160,7 @@ export function DataTable({ columns, rows, actions = [], page, hasMore, searchPl
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState icon={<Inbox />} title={emptyTitle} description={searchParams.size ? 'No records match the current search or filter.' : undefined} />
+        <EmptyState icon={<Inbox />} title={emptyTitle} description={searchParams.toString() ?'No records match the current search or filter.' : undefined} />
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">

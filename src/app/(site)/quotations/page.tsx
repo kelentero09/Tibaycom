@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { FileText, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState, PageHeader } from '@/components/ui/misc';
+import { LockedSharedQuotations } from '@/components/quotations/locked-shared';
 import { UpgradeBanner } from '@/components/upgrade-prompt';
 import { formatPHP } from '@/lib/money';
 import { listQuotations } from '@/server/quotations';
@@ -14,7 +15,7 @@ const formatDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateStri
 
 export default async function QuotationsPage() {
   const { user } = await requireQuotationUser('/quotations');
-  const { rows, used, entitlements, lockedCount } = await listQuotations(user.id);
+  const { rows, used, entitlements, lockedCount, lockedShared } = await listQuotations(user.id);
   const limit = entitlements.limits.quotationsPerMonth;
   const unlimited = limit === null;
   const remaining = unlimited ? Number.POSITIVE_INFINITY : Math.max(0, limit - used);
@@ -70,6 +71,8 @@ export default async function QuotationsPage() {
           ))}
         </ul>
       )}
+
+      <LockedSharedQuotations items={lockedShared} />
 
       {lockedCount > 0 && (
         <UpgradeBanner

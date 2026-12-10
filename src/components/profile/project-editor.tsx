@@ -10,8 +10,8 @@ import { compressImage } from '@/lib/image-compress';
 import { Button } from '../ui/button';
 import { ConfirmDialog, Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { Field, Input, Select, Textarea } from '../ui/form';
-import { Alert } from '../ui/misc';
 import { promptUpgrade } from '../upgrade-prompt';
+import { FormError } from '../ui/form-error';
 
 type Photo = { id: string; url: string };
 export type EditableProject = {
@@ -176,7 +176,7 @@ export function ProjectEditor({ project, canAddProject = true, photoLimit }: Pro
   }
 
   // At the project limit, "Add project" opens the upgrade prompt instead of a form that would fail on save.
-  if (!project && !canAddProject)
+  if (!project && !canAddProject && !current)
     return (
       <Button variant="outline" size="sm" onClick={() => promptUpgrade('projects')}>
         <Plus aria-hidden /> Add project
@@ -206,7 +206,7 @@ export function ProjectEditor({ project, canAddProject = true, photoLimit }: Pro
         <DialogTrigger asChild>{trigger}</DialogTrigger>
         <DialogContent title={current ? 'Edit project' : 'Add project'} className="sm:max-w-xl">
           <form onSubmit={save} className="grid gap-4" noValidate>
-            {error && <Alert variant="destructive">{error}</Alert>}
+            <FormError message={error} />
             <Field label="Project title" htmlFor="pj-title" required>
               <Input id="pj-title" value={fields.title} maxLength={100} placeholder="Two-storey residence, Quezon City" onChange={(e) => setFields({ ...fields, title: e.target.value })} />
             </Field>

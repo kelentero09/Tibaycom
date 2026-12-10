@@ -6,12 +6,13 @@ import { ArrowLeft, CalendarRange, MapPin } from 'lucide-react';
 import { PhotoGallery } from '@/components/profile/photo-gallery';
 import { PreviewBar } from '@/components/profile/preview-bar';
 import { ProjectEditor } from '@/components/profile/project-editor';
+import { TimelineUpdateEditor } from '@/components/profile/timeline-editor';
 import { InquiryDialog } from '@/components/profile/visitor-tools';
 import { Badge } from '@/components/ui/misc';
 import { isProfessionalIntent, PROJECT_STATUS_LABELS, projectPeriod } from '@/lib/community';
 import { getSession, isAdmin } from '@/server/auth';
 import { getEnv } from '@/server/db';
-import { getFullProfile } from '@/server/profiles';
+import { getFullProfile, getProjectUpdates } from '@/server/profiles';
 import { imageUrl } from '@/server/storage';
 
 type Props = { params: Promise<{ username: string; projectId: string }>; searchParams: Promise<{ view?: string }> };
@@ -44,7 +45,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const statusVariant = { planning: 'outline', ongoing: 'warning', completed: 'success' } as const;
+/** Timeline dates are stored as calendar days (YYYY-MM-DD); show them as a Manila calendar day. */
+const formatUpdateDate = (day: string) => {
+  const date = new Date(`${day}T00:00:00+08:00`);
+  return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' });
+};
+
+const statusVariant ={ planning: 'outline', ongoing: 'warning', completed: 'success' } as const;
 
 export default async function ProjectPage({ params, searchParams }: Props) {
   const { username, projectId } = await params;
@@ -55,6 +62,9 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const env = getEnv();
   const photos = project.photos.map((p) => ({ id: p.id, url: imageUrl(p.key)! }));
   const period = projectPeriod(project);
+  // Visitors see at most what the owner's current plan allows; the owner sees every update they wrote.
+  const updateLimit = entitlements.limits.updatesPerProject;
+  const updates = await getProjectUpdates(project.id, editing ? undefined : updateLimit);
   const profileHref = `/p/${profile.username}${preview ? '?view=public' : ''}`;
 
   const jsonLd = {
@@ -111,6 +121,45 @@ export default async function ProjectPage({ params, searchParams }: Props) {
         {photos.length > 0 && <PhotoGallery title={project.title} photos={photos} />}
 
         {project.description && <p className="max-w-3xl whitespace-pre-line text-base leading-relaxed text-foreground/90">{project.description}</p>}
+
+        {(updates.length > 0 || editing) && (
+          <section aria-labelledby="timeline-heading" className="grid max-w-3xl gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="timeline-heading" className="text-2xl font-semibold">
+                Project timeline
+              </h2>
+              {editing && <TimelineUpdateEditor projectId={project.id} photos={photos} canAdd={updates.length < updateLimit} />}
+            </div>
+            {updates.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Show clients how the work progressed: add a dated update for each milestone, with a photo if you have one.</p>
+            ) : (
+              <ol className="grid gap-0 border-l-2 border-border pl-5">
+                {updates.map((update) => {
+                  const photo = update.photoId ? photos.find((p) => p.id === update.photoId) : undefined;
+                  return (
+                    <li key={update.id} className="relative grid gap-2 pb-7 last:pb-0">
+                      <span className="absolute top-1.5 -left-[1.6875rem] size-3 bg-brand ring-4 ring-canvas" aria-hidden />
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="grid gap-0.5">
+                          <time dateTime={update.date} className="text-sm font-medium text-muted-foreground">
+                            {formatUpdateDate(update.date)}
+                          </time>
+                          <h3 className="text-lg font-semibold break-words">{update.title}</h3>
+                        </div>
+                        {editing && <TimelineUpdateEditor projectId={project.id} photos={photos} update={{ id: update.id, date: update.date, title: update.title, body: update.body, photoId: update.photoId }} />}
+                      </div>
+                      {update.body && <p className="whitespace-pre-line break-words text-sm leading-relaxed text-foreground/90">{update.body}</p>}
+                      {photo && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={photo.url} alt={`${update.title} — ${project.title}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full max-w-md rounded-md border object-cover" />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        )}
 
       </div>
     </>

@@ -19,7 +19,8 @@
   --color-muted-foreground: #585e66;
   --color-subtle: #f1eee7;
   --color-border: #dcd8cd;
-  --color-input: #c4bfb2;
+  /* Field outlines must be visible on their own (3:1 against white and concrete), unlike decorative card borders. */
+  --color-input: #8a8478;
   --color-ring: #0f2a47;
 
   /* Blueprint navy. */
@@ -55,6 +56,7 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-fade-in: fade-in 180ms var(--ease-out) both;
   --animate-rise: rise 320ms var(--ease-out) both;
+  --animate-page: page-in 280ms var(--ease-out) backwards;
   --animate-pop: pop 160ms var(--ease-out) both;
   --animate-sheet: sheet-up 260ms var(--ease-out) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
@@ -72,6 +74,11 @@
   @keyframes rise {
     from {
       opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes page-in {
+    from {
       transform: translateY(8px);
     }
   }
@@ -107,6 +114,10 @@
 }
 
 @layer base {
+  :root {
+    /* Height of the sticky site header (4px stripe + 56px row + 1px border). Anything that sticks below it uses this. */
+    --header-h: 3.8125rem;
+  }
   * {
     border-color: var(--color-border);
   }
@@ -125,6 +136,12 @@
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+  /* On navy and other dark surfaces (hero, steps, footer, preview bar, photo lightbox) a navy outline is invisible:
+     switch to hard-hat yellow, 9:1 against the navy. */
+  .bg-primary :focus-visible,
+  [data-surface='dark'] :focus-visible {
+    outline-color: var(--color-brand);
   }
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
@@ -174,6 +191,7 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       animation-delay: 0ms !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
@@ -328,11 +346,38 @@ img[data-fade] {
   animation: fade-in 320ms var(--ease-out) both;
 }
 
+/*
+ * Print: hide the site chrome by opt-out attribute, never by element name — a printed quotation has its own
+ * <header> (business, number, dates) and <footer> (terms, notes) that must stay.
+ */
 @media print {
-  header,
-  footer,
-  nav,
-  [data-no-print] {
+  @page {
+    margin: 12mm;
+  }
+  [data-no-print],
+  [data-sonner-toaster],
+  nav {
     display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  /* Entrance animations start transparent; a page printed mid-animation would come out blank. */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  tr,
+  li,
+  dl > div {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
   }
 }

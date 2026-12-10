@@ -70,7 +70,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             emailSent: item.emailSent,
             createdAt: item.createdAt.getTime(),
             messages: messages.get(item.id) ?? [],
-            clientGetsEmail: !!emailFromContact(item.contact),
+            clientGetsEmail: !!emailFromContact(item.contact) || !!item.senderUserId,
             clientReadAt: item.clientReadAt?.getTime() ?? null,
           }))}
         />

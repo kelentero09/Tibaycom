@@ -7,6 +7,7 @@ import { countNewInquiries, getProfileByUserId } from '@/server/profiles';
 import { countUnreadSentRequests } from '@/server/inquiries';
 import { NotificationBell } from './community/notification-bell';
 import { LanguageToggle } from './language-toggle';
+import { MobileNav } from './mobile-nav';
 import { Button } from './ui/button';
 import { UserMenu } from './user-menu';
 
@@ -21,18 +22,18 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-const navLink = 'rounded-md px-1.5 py-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground sm:px-3 sm:text-sm';
+const navLink = 'rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground';
 
 export async function SiteHeader() {
   const [session, t, locale] = await Promise.all([getSession(), getT(), getLocale()]);
   const profile = session ? await getProfileByUserId(session.user.id) : null;
   const [newInquiries, unreadNotifications, unreadReplies] = await Promise.all([
-    profile ? countNewInquiries(profile.id) : 0,
+    profile && profile.intent !== 'seeking_contractor' ? countNewInquiries(profile.id) : 0,
     session ? countUnreadNotifications(session.user.id) : 0,
     session ? countUnreadSentRequests(session.user.id) : 0,
   ]);
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
+    <header data-no-print className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
       <div className="hazard-stripe h-1" aria-hidden />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow-lift">
         Skip to content
@@ -56,35 +57,36 @@ export async function SiteHeader() {
           <LanguageToggle locale={locale} label={t.nav.language} />
           {session && <NotificationBell initialUnread={unreadNotifications} />}
           {session ? (
-            <UserMenu name={session.user.name} email={session.user.email} username={profile?.username ?? null} isAdmin={isAdmin(session.user)} newInquiries={newInquiries} unreadReplies={unreadReplies} />
+            <UserMenu name={session.user.name} email={session.user.email} username={profile?.username ?? null} isAdmin={isAdmin(session.user)} newInquiries={newInquiries} unreadReplies={unreadReplies} takesRequests={profile?.intent !== 'seeking_contractor'} />
           ) : (
             <>
               <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
                 <Link href="/login">{t.nav.login}</Link>
               </Button>
-              <Button asChild size="sm">
+              {/* On a phone the join and log-in links live in the menu: the Filipino label alone is wider than the space left. */}
+              <Button asChild size="sm" className="hidden sm:inline-flex">
                 <Link href="/register">{t.nav.join}</Link>
               </Button>
             </>
           )}
+          <MobileNav
+            label="Menu"
+            links={[
+              { href: '/directory', label: t.nav.find },
+              { href: '/community', label: t.nav.community },
+              { href: '/pricing', label: t.nav.pricing },
+            ]}
+            account={
+              session
+                ? []
+                : [
+                    { href: '/login', label: t.nav.login },
+                    { href: '/register', label: t.nav.join },
+                  ]
+            }
+          />
         </div>
       </div>
-      <nav aria-label="Main mobile" className="container-page flex gap-0.5 overflow-x-auto border-t py-1 sm:hidden">
-        <Link href="/directory" className={navLink}>
-          {t.nav.find}
-        </Link>
-        <Link href="/community" className={navLink}>
-          {t.nav.community}
-        </Link>
-        <Link href="/pricing" className={navLink}>
-          {t.nav.pricing}
-        </Link>
-        {!session && (
-          <Link href="/login" className={`${navLink} ml-auto`}>
-            {t.nav.login}
-          </Link>
-        )}
-      </nav>
     </header>
   );
 }
@@ -100,7 +102,7 @@ export async function SiteFooter() {
     { href: '/terms', label: t.footer.terms },
   ];
   return (
-    <footer className="relative mt-20 bg-primary text-primary-foreground">
+    <footer data-no-print className="relative mt-20 bg-primary text-primary-foreground">
       <div className="bg-capiz pointer-events-none absolute inset-0" aria-hidden />
       <div className="relative h-1 bg-brand" aria-hidden />
       <div className="container-page relative flex flex-col gap-8 py-12 sm:flex-row sm:items-start sm:justify-between">

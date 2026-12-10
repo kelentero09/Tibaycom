@@ -10,10 +10,9 @@ import { Button } from '../ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { ConfirmDialog } from '../ui/dialog';
 import { Field, Input } from '../ui/form';
-import { Alert } from '../ui/misc';
+import { FormError } from '../ui/form-error';
 
-const numericLimits: { key: 'projects' | 'photosPerProject' | 'updatesPerProject'; label: string }[] = [
-  { key: 'projects', label: 'Projects' },
+const numericLimits: { key: 'photosPerProject' | 'updatesPerProject'; label: string }[] = [
   { key: 'photosPerProject', label: 'Photos per project' },
   { key: 'updatesPerProject', label: 'Timeline updates per project' },
 ];
@@ -61,7 +60,7 @@ export function PlanSettingsForm({ initial }: { initial: PlanConfig }) {
 
   return (
     <form onSubmit={review} className="grid gap-6" noValidate>
-      {error && <Alert variant="destructive">{error}</Alert>}
+      <FormError message={error} />
       <Card>
         <CardHeader>
           <CardTitle>Premium pricing</CardTitle>
@@ -88,6 +87,9 @@ export function PlanSettingsForm({ initial }: { initial: PlanConfig }) {
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Projects" htmlFor={`ps-${plan}-projects`}>
+                  <Input id={`ps-${plan}-projects`} type="number" min={0} disabled={limits[plan].projects === null} value={limits[plan].projects ?? ''} placeholder="Unlimited" onChange={(e) => setLimit(plan, 'projects', Math.max(0, Math.trunc(Number(e.target.value) || 0)))} />
+                </Field>
                 {numericLimits.map(({ key, label }) => (
                   <Field key={key} label={label} htmlFor={`ps-${plan}-${key}`}>
                     <Input id={`ps-${plan}-${key}`} type="number" min={0} value={limits[plan][key]} onChange={(e) => setLimit(plan, key, Math.max(0, Math.trunc(Number(e.target.value) || 0)))} />
@@ -101,6 +103,10 @@ export function PlanSettingsForm({ initial }: { initial: PlanConfig }) {
                 </Field>
               </div>
               <div className="grid gap-2">
+                <label className="flex items-center gap-2.5 text-sm">
+                  <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={limits[plan].projects === null} onChange={(e) => setLimit(plan, 'projects', e.target.checked ? null : 50)} />
+                  Unlimited projects
+                </label>
                 <label className="flex items-center gap-2.5 text-sm">
                   <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={limits[plan].quotationsPerMonth === null} onChange={(e) => setLimit(plan, 'quotationsPerMonth', e.target.checked ? null : 50)} />
                   Unlimited quotations

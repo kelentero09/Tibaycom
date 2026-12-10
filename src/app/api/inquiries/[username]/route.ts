@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { inquirySchema } from '@/lib/validation';
 import { getDb, getEnv, newId, schema } from '@/server/db';
 import { sendEmail } from '@/server/email';
@@ -21,7 +21,7 @@ export const POST = route<'public', { username: string }>({ access: 'public', li
     .select({ id: profiles.id, businessName: profiles.businessName, contactEmail: profiles.contactEmail, accountEmail: user.email })
     .from(profiles)
     .innerJoin(user, eq(user.id, profiles.userId))
-    .where(and(eq(profiles.username, params.username.toLowerCase()), eq(profiles.status, 'active'), eq(profiles.isPublished, true)))
+    .where(and(eq(profiles.username, params.username.toLowerCase()), eq(profiles.status, 'active'), eq(profiles.isPublished, true), ne(profiles.intent, 'seeking_contractor')))
     .get();
   if (!target) throw new ApiError(404, 'Profile not found.');
 
@@ -43,5 +43,5 @@ export const POST = route<'public', { username: string }>({ access: 'public', li
   });
   if (sent) await db.update(inquiries).set({ emailSent: true }).where(eq(inquiries.id, id));
   // The link is the client's only way back to the conversation, so it is returned (and emailed when possible).
-  return { ok: true, threadUrl: threadUrl(token), emailReplies: !!emailFromContact(input.contact) };
+  return { ok: true, threadUrl: threadUrl(token), emailReplies: !!emailFromContact(input.contact) || !!viewer };
 });
