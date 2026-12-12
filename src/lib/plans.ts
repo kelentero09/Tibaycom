@@ -10,8 +10,8 @@ const limitsSchema = z.object({
   photosPerProject: z.number().int().min(0).max(50),
   /** Quotations that can be created per calendar month. `null` = unlimited. */
   quotationsPerMonth: z.number().int().min(0).max(100000).nullable(),
-  /** Timeline entries in ONE project. Defaults keep older stored configs valid. */
-  updatesPerProject: z.number().int().min(0).max(500).default(3),
+  /** Timeline entries in ONE project. `null` = unlimited. Defaults keep older stored configs valid. */
+  updatesPerProject: z.number().int().min(0).max(500).nullable().default(3),
   /** Community posts per day (Manila time). `null` = unlimited. */
   postsPerDay: z.number().int().min(0).max(1000).nullable().default(3),
   customQuotationBranding: z.boolean(),
@@ -54,7 +54,7 @@ export const DEFAULT_PLAN_CONFIG: PlanConfig = {
       projects: null,
       photosPerProject: 10,
       quotationsPerMonth: null,
-      updatesPerProject: 30,
+      updatesPerProject: null,
       postsPerDay: null,
       customQuotationBranding: true,
       quotationHistory: true,

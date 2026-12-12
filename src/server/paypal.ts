@@ -56,7 +56,7 @@ export type PaypalSale = {
   create_time?: string;
 };
 
-/** `PAYMENT.SALE.REFUNDED` / `REVERSED` resource. */
+/** `PAYMENT.SALE.REFUNDED` / `REVERSED` resource. `sale_id` is the sale (subscription) or capture (one-time payment) that was refunded. */
 export type PaypalRefund = { id: string; sale_id?: string; amount?: { total?: string; currency?: string } };
 
 export type PaypalEvent = { id: string; event_type: string; resource: { id?: string } & Record<string, unknown> };
@@ -133,6 +133,58 @@ export async function getPaypalPlanPrice(planId: string): Promise<number | null>
   if (centavos <= 0) return null;
   planPrices.set(key, { centavos, expiresAt: Date.now() + 10 * 60_000 });
   return centavos;
+}
+
+/* ------------------------------------------------------------------ */
+/* One-time payments (PayPal Orders): a single charge, never repeated  */
+/* ------------------------------------------------------------------ */
+
+export type PaypalCapture = {
+  id: string;
+  status?: 'COMPLETED' | 'PENDING' | 'DECLINED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'FAILED' | (string & {});
+  amount?: { currency_code?: string; value?: string };
+  seller_receivable_breakdown?: { paypal_fee?: { value?: string } };
+  create_time?: string;
+};
+
+export type PaypalOrder = {
+  id: string;
+  status?: 'CREATED' | 'APPROVED' | 'COMPLETED' | 'VOIDED' | 'PAYER_ACTION_REQUIRED' | (string & {});
+  purchase_units?: { custom_id?: string; amount?: { currency_code?: string; value?: string }; payments?: { captures?: PaypalCapture[] } }[];
+};
+
+export const isPaypalOrderId = (id: string) => /^[A-Z0-9]{10,40}$/.test(id);
+
+/** Creates a one-time order for exactly `centavos` PHP. The price is set here, on the server, never by the browser. */
+export async function createPaypalOrder(input: { centavos: number; customId: string; description: string }): Promise<PaypalOrder> {
+  const order = await request<PaypalOrder>('/v2/checkout/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      intent: 'CAPTURE',
+      purchase_units: [{ custom_id: input.customId, description: input.description.slice(0, 120), amount: { currency_code: 'PHP', value: (input.centavos / 100).toFixed(2) } }],
+    }),
+  });
+  if (!order?.id) throw new PaypalError('PayPal returned no order.', 502);
+  return order;
+}
+
+export async function getPaypalOrder(id: string): Promise<PaypalOrder> {
+  const order = await request<PaypalOrder>(`/v2/checkout/orders/${encodeURIComponent(id)}`, { method: 'GET' });
+  if (!order?.id) throw new PaypalError('PayPal returned no order.', 502);
+  return order;
+}
+
+/** Takes the money for an order the buyer approved. Capturing an order that is already captured returns it as it stands. */
+export async function capturePaypalOrder(id: string): Promise<PaypalOrder> {
+  try {
+    const order = await request<PaypalOrder>(`/v2/checkout/orders/${encodeURIComponent(id)}/capture`, { method: 'POST', body: '{}' });
+    if (!order?.id) throw new PaypalError('PayPal returned no order.', 502);
+    return order;
+  } catch (error) {
+    // 422 = already captured (a retry, or the webhook got there first) or not approved yet: PayPal's record decides.
+    if (error instanceof PaypalError && error.status === 422) return getPaypalOrder(id);
+    throw error;
+  }
 }
 
 /** Stops future charges. Cancelling an already-cancelled subscription is treated as success. */

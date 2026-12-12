@@ -52,15 +52,15 @@ export default async function SubscriptionPage({ searchParams }: Props) {
             </p>
           ) : isPremium && subscription ? (
             <p className="text-sm text-muted-foreground">
-              Premium is active until <span className="font-medium text-foreground">{formatDate(subscription.currentPeriodEnd)}</span> ({daysLeft} day{daysLeft === 1 ? '' : 's'} left). It does not renew automatically.
+              Premium is active until <span className="font-medium text-foreground">{formatDate(subscription.currentPeriodEnd)}</span> ({daysLeft} day{daysLeft === 1 ? '' : 's'} left). It does not renew automatically — you are only charged again if you choose to pay.
             </p>
           ) : subscription ? (
             <p className="text-sm text-muted-foreground">
-              Your Premium {subscription.status === 'revoked' ? 'was ended early and no further payments will be taken' :`ended on ${formatDate(subscription.currentPeriodEnd)}`}. Your content is safe — subscribe again to show everything.
+              Your Premium {subscription.status === 'revoked' ? 'was ended early and no further payments will be taken' :`ended on ${formatDate(subscription.currentPeriodEnd)}`}. Your content is safe — pay for a new period to show everything again.
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              You are on the Free plan: {limits.projects === null ? 'unlimited' : limits.projects} projects, {limits.photosPerProject} photos per project and {limits.quotationsPerMonth === null ? 'unlimited' : limits.quotationsPerMonth} quotations per month, {limits.updatesPerProject} timeline updates per project and {limits.postsPerDay === null ? 'unlimited' : limits.postsPerDay} community posts per day.
+              You are on the Free plan: {limits.projects === null ? 'unlimited' : limits.projects} projects, {limits.photosPerProject} photos per project and {limits.quotationsPerMonth === null ? 'unlimited' : limits.quotationsPerMonth} quotations per month, {limits.updatesPerProject === null ? 'unlimited' : limits.updatesPerProject} timeline updates per project and {limits.postsPerDay === null ? 'unlimited' : limits.postsPerDay} community posts per day.
             </p>
           )}
           <SubscriptionPanel pricing={config.pricing} isPremium={isPremium} autoRenews={autoRenews} cancelAtPeriodEnd={subscription?.cancelAtPeriodEnd ?? false} userId={user.id} paypal={paypal} />

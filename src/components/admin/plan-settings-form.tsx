@@ -12,10 +12,7 @@ import { ConfirmDialog } from '../ui/dialog';
 import { Field, Input } from '../ui/form';
 import { FormError } from '../ui/form-error';
 
-const numericLimits: { key: 'photosPerProject' | 'updatesPerProject'; label: string }[] = [
-  { key: 'photosPerProject', label: 'Photos per project' },
-  { key: 'updatesPerProject', label: 'Timeline updates per project' },
-];
+const numericLimits: { key: 'photosPerProject'; label: string }[] = [{ key: 'photosPerProject', label: 'Photos per project' }];
 const featureFlags: { key: 'customQuotationBranding' | 'quotationHistory' | 'customCoverPhoto' | 'removePlatformBranding'; label: string }[] = [
   { key: 'customQuotationBranding', label: 'Custom quotation branding' },
   { key: 'quotationHistory', label: 'Quotation history' },
@@ -95,6 +92,9 @@ export function PlanSettingsForm({ initial }: { initial: PlanConfig }) {
                     <Input id={`ps-${plan}-${key}`} type="number" min={0} value={limits[plan][key]} onChange={(e) => setLimit(plan, key, Math.max(0, Math.trunc(Number(e.target.value) || 0)))} />
                   </Field>
                 ))}
+                <Field label="Timeline updates per project" htmlFor={`ps-${plan}-updates`}>
+                  <Input id={`ps-${plan}-updates`} type="number" min={0} disabled={limits[plan].updatesPerProject === null} value={limits[plan].updatesPerProject ?? ''} placeholder="Unlimited" onChange={(e) => setLimit(plan, 'updatesPerProject', Math.max(0, Math.trunc(Number(e.target.value) || 0)))} />
+                </Field>
                 <Field label="Community posts / day" htmlFor={`ps-${plan}-posts`}>
                   <Input id={`ps-${plan}-posts`} type="number" min={0} disabled={limits[plan].postsPerDay === null} value={limits[plan].postsPerDay ?? ''} placeholder="Unlimited" onChange={(e) => setLimit(plan, 'postsPerDay', Math.max(0, Math.trunc(Number(e.target.value) || 0)))} />
                 </Field>
@@ -110,6 +110,10 @@ export function PlanSettingsForm({ initial }: { initial: PlanConfig }) {
                 <label className="flex items-center gap-2.5 text-sm">
                   <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={limits[plan].quotationsPerMonth === null} onChange={(e) => setLimit(plan, 'quotationsPerMonth', e.target.checked ? null : 50)} />
                   Unlimited quotations
+                </label>
+                <label className="flex items-center gap-2.5 text-sm">
+                  <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={limits[plan].updatesPerProject === null} onChange={(e) => setLimit(plan, 'updatesPerProject', e.target.checked ? null : 30)} />
+                  Unlimited timeline updates
                 </label>
                 <label className="flex items-center gap-2.5 text-sm">
                   <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={limits[plan].postsPerDay === null} onChange={(e) => setLimit(plan, 'postsPerDay', e.target.checked ? null : 3)} />

@@ -64,7 +64,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const period = projectPeriod(project);
   // Visitors see at most what the owner's current plan allows; the owner sees every update they wrote.
   const updateLimit = entitlements.limits.updatesPerProject;
-  const updates = await getProjectUpdates(project.id, editing ? undefined : updateLimit);
+  const updates = await getProjectUpdates(project.id, editing ? undefined : (updateLimit ?? undefined));
   const profileHref = `/p/${profile.username}${preview ? '?view=public' : ''}`;
 
   const jsonLd = {
@@ -128,7 +128,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
               <h2 id="timeline-heading" className="text-2xl font-semibold">
                 Project timeline
               </h2>
-              {editing && <TimelineUpdateEditor projectId={project.id} photos={photos} canAdd={updates.length < updateLimit} />}
+              {editing && <TimelineUpdateEditor projectId={project.id} photos={photos} canAdd={updateLimit === null || updates.length < updateLimit} />}
             </div>
             {updates.length === 0 ? (
               <p className="text-sm text-muted-foreground">Show clients how the work progressed: add a dated update for each milestone, with a photo if you have one.</p>

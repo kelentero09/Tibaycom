@@ -108,8 +108,21 @@ A visitor's quotation request is inserted into `inquiries` first and emailed sec
 - Custom branding: the server only sends the logo URL to Premium accounts, and adds the "Made with Tibay PH" footer flag for Free accounts.
 - **Sharing**: the owner can create a read-only client link `/q/<token>` (32 random bytes, stored in `quotations.share_token`). The page lives outside the site layout, is `noindex`, sends no referrer, and renders the same `QuotationDocumentView` component as the owner's preview. Turning the link off nulls the token; turning it on again issues a new one. The PDF can also be sent through the device share sheet (Web Share API with a file), falling back to a download.
 
-### Billing (PayPal Subscriptions)
-Tibay PH sells **auto-renewing subscriptions** through PayPal: two billing plans (monthly and annual) created in the PayPal business account and named by `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`. PayPal charges the member every period until they cancel. The Subscribe button is hidden (a notice is shown instead) until the three PayPal secrets and both plan ids are present (`getPaypalConfig()` in `src/server/paypal.ts`).
+### Billing (PayPal: one-time payments and opt-in subscriptions)
+A member chooses how to pay on the subscription page (`src/components/account/subscription-panel.tsx`). **Nothing is charged automatically unless the member picks auto-renewal and ticks the consent box.**
+
+**Pay once (the default) — PayPal Orders.** One charge for one month or one year, never repeated.
+
+1. The Pay button asks `POST /api/billing/paypal/order` for an order. The **server** creates it at today's price (`createOneTimeOrder()`) and stores a `pending` row in `payments` keyed by the PayPal order id (`checkout_session_id`).
+2. The member approves in PayPal's window. Approval by itself grants nothing.
+3. The browser posts the order id to `POST /api/billing/paypal/capture`. The server checks the order belongs to the signed-in member, captures the money, and calls `applyPaypalOrder()`, which adds the period only if PayPal shows a completed capture, in PHP, for at least the amount we asked for.
+4. `PAYMENT.CAPTURE.COMPLETED` on the webhook is the safety net when the browser never returns; `PAYMENT.CAPTURE.REFUNDED` / `REVERSED` record refunds.
+5. Applying is idempotent: flipping the `payments` row from `pending` to `paid` is one atomic statement, so webhook retries and the browser call cannot add the period twice.
+6. Time is added **after** any Premium the member still has (paying early never loses days); the row has no PayPal subscription behind it, so the daily job emails a reminder before it ends and downgrades the account when it does. A full refund of a payment made early takes back only that payment's time.
+
+**Renew automatically (opt-in) — PayPal Subscriptions.** Offered only to members who are not Premium, and the Subscribe button appears only after the consent checkbox is ticked.
+
+In this mode Tibay PH sells **auto-renewing subscriptions** through PayPal: two billing plans (monthly and annual) created in the PayPal business account and named by `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`. PayPal charges the member every period until they cancel. The Subscribe button is hidden (a notice is shown instead) until the three PayPal secrets and both plan ids are present (`getPaypalConfig()` in `src/server/paypal.ts`).
 
 1. The subscription page renders PayPal's JS SDK **Subscribe button** for the selected plan (`src/components/account/paypal-subscribe.tsx`), creating the subscription with `plan_id` and `custom_id` = the Tibay PH user id.
 2. The member approves in PayPal's window. Approval by itself grants nothing.

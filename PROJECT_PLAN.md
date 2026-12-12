@@ -15,7 +15,7 @@ An affordable platform where Philippine construction professionals showcase proj
 | 3 | Professional profiles and portfolios with owner-only inline editing | Done | Integration, e2e, smoke |
 | 4 | Public site: landing, directory with filters, profile pages, pricing, legal pages, SEO | Done | e2e, smoke |
 | 5 | Quotation generator with client-side PDF | Done | Unit, integration, e2e |
-| 6 | Auto-renewing subscriptions with PayPal Subscriptions + webhooks | Done against a faked PayPal API; **PayPal sandbox rehearsal pending** | Integration (25 tests), smoke |
+| 6 | Premium payments through PayPal: one-time payments (default) and opt-in auto-renewing subscriptions with a consent checkbox, + webhooks | Done against a faked PayPal API; **PayPal sandbox rehearsal pending** | Integration (25 tests), smoke |
 | 7 | Super Admin dashboard | Done | Admin smoke, integration |
 | 8 | Security hardening, tests, CI, documentation | Done | See TESTING.md |
 
@@ -31,7 +31,7 @@ Not done by design: production deployment, live payments (both need the owner's 
 | Brief | What was built | Why |
 |---|---|---|
 | Astro + React | **Next.js 16 (App Router)** | Changed at the owner's instruction during the build. |
-| "Officially supported payment and subscription APIs" | **PayPal Subscriptions**: auto-renewing monthly / annual plans through PayPal's Subscribe button, REST API and webhooks | Switched from PayMongo prepaid checkout (manual renewal) to get automatic recurring billing. Members pay through PayPal; the charged amount is set on the PayPal plan. |
+| "Officially supported payment and subscription APIs" | **PayPal Orders and PayPal Subscriptions**: a one-time payment per month / year by default (no automatic charge), or auto-renewal the member opts into by ticking a consent box; REST API and webhooks | Switched from PayMongo prepaid checkout (manual renewal) to get automatic recurring billing. Members pay through PayPal; the charged amount is set on the PayPal plan. |
 | Resend (SDK) | Resend's HTTP API via `fetch` | One less dependency and a smaller Worker bundle. |
 | shadcn/ui | shadcn-style components written by hand on Radix primitives | The shadcn CLI hung on a hidden prompt in this environment; the resulting components follow the same conventions. |
 | Turbopack (Next.js default) | **webpack** for production builds | Turbopack duplicated shared server code per route (4.8 MiB gzipped, over the 3 MiB free-plan limit). Webpack produces 2.28 MiB. |

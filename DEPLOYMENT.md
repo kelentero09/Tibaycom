@@ -119,7 +119,8 @@ Sandbox and live are separate worlds at PayPal: each has its own REST app, crede
 1. **Create a REST app.** At [developer.paypal.com](https://developer.paypal.com) → *Apps & Credentials*, choose *Sandbox* or *Live* and create an app under the **same PayPal business account that owns the billing plans**. Copy its **Client ID** and **Secret**.
 2. **Billing plans.** Tibay PH needs one monthly and one annual plan, priced in **PHP**, in the same environment as the app. The two live plans already exist and are named in `wrangler.jsonc`. Sandbox plans must be created separately (in the sandbox business account) — live plan ids do not exist in the sandbox. Put the matching ids in `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` and set `PAYPAL_ENV` to `sandbox` or `live` accordingly.
 3. **Add a webhook** on that same app with the URL `https://your-domain.ph/api/webhooks/paypal`, subscribed to these events:
-   - `PAYMENT.SALE.COMPLETED`, `PAYMENT.SALE.REFUNDED`, `PAYMENT.SALE.REVERSED`
+   - `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.REFUNDED`, `PAYMENT.CAPTURE.REVERSED` (one-time payments)
+   - `PAYMENT.SALE.COMPLETED`, `PAYMENT.SALE.REFUNDED`, `PAYMENT.SALE.REVERSED` (auto-renewing subscriptions)
    - `BILLING.SUBSCRIPTION.ACTIVATED`, `BILLING.SUBSCRIPTION.RE-ACTIVATED`, `BILLING.SUBSCRIPTION.UPDATED`, `BILLING.SUBSCRIPTION.CANCELLED`, `BILLING.SUBSCRIPTION.SUSPENDED`, `BILLING.SUBSCRIPTION.EXPIRED`, `BILLING.SUBSCRIPTION.PAYMENT.FAILED`
 
    Copy the **Webhook ID** PayPal shows for it.
@@ -139,7 +140,8 @@ The credentials, the webhook id, the plan ids and `PAYPAL_ENV` must all belong t
 
 With a **sandbox** app's secrets, sandbox plan ids and `PAYPAL_ENV=sandbox` deployed:
 
-1. Subscribe a test account from *Subscription* using a PayPal sandbox buyer account (developer.paypal.com → *Sandbox accounts*).
+0. **One-time payment first** (the default choice, not yet run against real PayPal): from *Subscription* choose *Pay once* with a sandbox buyer account. Confirm the account becomes Premium with an end date and "does not renew automatically", the payment appears in `/admin/transactions` with fee and net, no subscription is created in the sandbox PayPal account, and *Extend Premium* adds a second period after the first. Refund one of the payments in the PayPal dashboard and confirm only that period is taken back.
+1. Then the opt-in path: choose *Renew automatically*, tick the consent box, and subscribe a test account from *Subscription* using a PayPal sandbox buyer account (developer.paypal.com → *Sandbox accounts*).
 2. Confirm the account becomes Premium, the page shows the next payment date, and the payment appears in `/admin/transactions` with fee and net amounts.
 3. `/admin/audit` must show `payment.paid` and **no** `webhook.signature_invalid`.
 4. **Open item to verify here** (not yet confirmed against real PayPal): that subscriptions created through the Subscribe button are readable with the REST app's credentials — which requires the plans and the app to be in the same PayPal account — and that the client id used by the Subscribe button (`PAYPAL_CLIENT_ID`) is that same REST app's client id. If the server cannot read the subscription, activation ends with "could not reach PayPal" or stays pending and `[billing] PayPal lookup failed` appears in the Worker logs.
@@ -197,7 +199,7 @@ Rough capacity on free tiers: Premium projects are unlimited, with up to 10 phot
 
 - **Logs:** Workers → `tibay` → Logs (observability is enabled in `wrangler.jsonc`). Search for `[api]`, `[billing]`, `[webhook]`, `[email]`, `[maintenance]`.
 - **Changing limits:** `/admin/settings` — no deploy needed.
-- **Changing prices:** `/admin/settings` changes only the price **shown** on the site. The amount actually charged is set on the PayPal plan, so change it there too (or create new plans and update `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`).
+- **Changing prices:** `/admin/settings` sets the price shown on the site **and the amount charged for one-time payments**. For auto-renewing subscriptions the amount actually charged is set on the PayPal plan, so change it there too (or create new plans and update `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`).
 - **Refunds:** issue in the PayPal dashboard; Tibay PH updates itself from the webhook. A full refund of the current period removes Premium and cancels the PayPal subscription.
 - **Cancellations:** members cancel from *Subscription* or from their PayPal account; either way Premium lasts until the end of the paid period and cannot be resumed (they subscribe again afterwards).
 - **Manual / offline payment:** `/admin/users` → *Grant 30 days / 1 year Premium* (recorded in the audit log, counted as ₱0 in MRR).

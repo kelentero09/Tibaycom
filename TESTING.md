@@ -53,6 +53,7 @@ This means the SQL-level guarantees (atomic limits, idempotent subscription sync
 - A subscription whose period has ended is treated as Free immediately, even while its row still says `active` (integration).
 - Approval in the browser alone never activates Premium: activating a subscription PayPal shows no payment for leaves the user on Free (`pending`); made-up, malformed (including an SQL-injection string) and unauthenticated activations grant nothing (integration); a made-up subscription id grants nothing against the built Worker (smoke).
 - One user cannot claim another user's PayPal subscription (integration).
+- One-time payments (`tests/integration/billing-one-time.test.ts`): the server sets the price; approval alone grants nothing; a payment is applied exactly once across repeat calls and the webhook; another member cannot finish someone's order; underpaid and foreign-currency payments are refused; paying early adds time after the current period; the period ends without any further charge (reminder first, then Free); a full refund removes only the refunded time (integration).
 - Subscriptions to plans that are not Tibay PH's, payments in another currency, and subscriptions created for accounts that do not exist are ignored or rejected and audited (integration).
 
 ### Duplicate payments

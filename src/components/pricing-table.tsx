@@ -14,7 +14,7 @@ const rows: { label: string; value: (limits: PlanLimits) => string | boolean }[]
   { label: 'Shareable quotation links', value: () => true },
   { label: 'Portfolio projects', value: (l) => formatQuota(l.projects) },
   { label: 'Photos per project', value: (l) => String(l.photosPerProject) },
-  { label: 'Project timeline updates', value: (l) => `${l.updatesPerProject} per project` },
+  { label: 'Project timeline updates', value: (l) => (l.updatesPerProject === null ? 'Unlimited' : `${l.updatesPerProject} per project`) },
   { label: 'Community posts', value: (l) => (l.postsPerDay === null ? 'Unlimited' : `${l.postsPerDay} / day`) },
   { label: 'Quotations (link or PDF)', value: (l) => (l.quotationsPerMonth === null ? 'Unlimited' : `${l.quotationsPerMonth} / month`) },
   { label: 'Your logo & branding on quotations', value: (l) => l.customQuotationBranding },

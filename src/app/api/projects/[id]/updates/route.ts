@@ -30,7 +30,7 @@ export const POST = route<'user', { id: string }>({ access: 'user', limit: { nam
   const inserted = await db.all<{ id: string }>(sql`
     INSERT INTO project_updates (id, project_id, profile_id, date, title, body, photo_id, created_at, updated_at)
     SELECT ${id}, ${project.id}, ${profile.id}, ${input.date}, ${input.title}, ${input.body}, ${input.photoId}, ${now}, ${now}
-    WHERE (SELECT COUNT(*) FROM project_updates WHERE project_id = ${project.id}) < ${limit}
+    WHERE ${limit === null ? sql`1 = 1` : sql`(SELECT COUNT(*) FROM project_updates WHERE project_id = ${project.id}) < ${limit}`}
     RETURNING id`);
   if (!inserted.length)
     throw new ApiError(402, `Your ${entitlements.plan === 'premium' ? 'Premium' : 'Free'} plan allows ${limit} timeline updates per project.`, 'limit_reached');

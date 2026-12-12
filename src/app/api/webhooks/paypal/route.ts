@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { reportProblem } from '@/server/alerts';
 import { audit } from '@/server/audit';
-import { recordPaypalFailure, recordPaypalRefund, recordPaypalSale, syncPaypalSubscription } from '@/server/billing';
+import { recordPaypalCapture, recordPaypalFailure, recordPaypalRefund, recordPaypalSale, syncPaypalSubscription } from '@/server/billing';
 import { getDb, schema } from '@/server/db';
 import { getPaypalConfig, getPaypalSubscription, isPaypalSubscriptionId, verifyPaypalWebhook, type PaypalEvent, type PaypalRefund, type PaypalSale } from '@/server/paypal';
 
@@ -63,6 +63,20 @@ export async function POST(request: Request) {
       case 'PAYMENT.SALE.REVERSED':
         await recordPaypalRefund(resource as unknown as PaypalRefund, { full: true });
         break;
+      // One-time payments (PayPal Orders).
+      case 'PAYMENT.CAPTURE.COMPLETED':
+        await recordPaypalCapture(resource as { id?: string; supplementary_data?: { related_ids?: { order_id?: string } } });
+        break;
+      case 'PAYMENT.CAPTURE.REFUNDED':
+      case 'PAYMENT.CAPTURE.REVERSED': {
+        // The resource is the refund; the capture it belongs to is named by its "up" link.
+        const links = Array.isArray(resource.links) ? (resource.links as { rel?: string; href?: string }[]) : [];
+        const captureId = links.find((link) => link.rel === 'up')?.href?.match(/\/captures\/([A-Z0-9]+)/)?.[1];
+        const amount = resource.amount as { value?: string; currency_code?: string } | undefined;
+        if (typeof resource.id === 'string' && captureId)
+          await recordPaypalRefund({ id: resource.id, sale_id: captureId, amount: { total: amount?.value, currency: amount?.currency_code } }, { full: event.event_type === 'PAYMENT.CAPTURE.REVERSED' });
+        break;
+      }
       case 'BILLING.SUBSCRIPTION.ACTIVATED':
       case 'BILLING.SUBSCRIPTION.RE-ACTIVATED':
       case 'BILLING.SUBSCRIPTION.UPDATED':

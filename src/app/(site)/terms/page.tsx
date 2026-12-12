@@ -27,10 +27,11 @@ export default function TermsPage() {
       <p>Profiles are created by the professionals themselves. Always verify licences, permits, references and contracts independently before hiring or paying anyone. Tibay PH is not liable for the quality of work, delays, or losses arising from dealings between users.</p>
       <h2>Subscriptions and payments</h2>
       <ul>
-        <li>Premium is a subscription paid through PayPal. It renews automatically every month or every year, depending on the plan you choose, and PayPal charges you at each renewal until you cancel.</li>
+        <li>Premium is paid through PayPal for one month or one year at a time. By default it is a one-time payment that does not renew: you are not charged again unless you choose to pay.</li>
+        <li>If you choose automatic renewal at checkout and tick the box agreeing to it, Premium becomes a PayPal subscription: PayPal charges you every month or every year, depending on the period you chose, until you cancel.</li>
         <li>Prices are in Philippine pesos and are shown on the <Link href="/pricing">pricing page</Link>. We may change prices for future periods.</li>
-        <li>You can cancel at any time from your subscription page or your PayPal account. Cancelling stops future charges; Premium stays active until the end of the period already paid for.</li>
-        <li>When a paid period ends after cancellation or a failed renewal payment the account returns to the Free plan; content above the Free limits is hidden, not deleted.</li>
+        <li>You can cancel automatic renewal at any time from your subscription page or your PayPal account. Cancelling stops future charges; Premium stays active until the end of the period already paid for.</li>
+        <li>When a paid period ends without a new payment (including after cancellation or a failed renewal payment) the account returns to the Free plan; content above the Free limits is hidden, not deleted.</li>
         <li>Refund requests are handled case by case within 7 days of payment.</li>
       </ul>
       <h2>Quotation tool</h2>

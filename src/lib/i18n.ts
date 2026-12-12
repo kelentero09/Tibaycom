@@ -90,7 +90,7 @@ const en = {
     perMonth: '/ month',
     getPremium: 'Get Premium',
     popular: 'Most popular',
-    payNote: 'Pay with PayPal. Renews automatically — cancel any time.',
+    payNote: 'Pay with PayPal. No automatic charges unless you choose auto-renewal.',
   },
 };
 
@@ -178,7 +178,7 @@ const fil: Dictionary = {
     perMonth: '/ buwan',
     getPremium: 'Kunin ang Premium',
     popular: 'Pinakasikat',
-    payNote: 'Bayad gamit ang PayPal. Kusang nagre-renew — puwedeng kanselahin kahit kailan.',
+    payNote: 'Bayad gamit ang PayPal. Walang kusang singil maliban kung piliin mo ang auto-renew.',
   },
 };
 

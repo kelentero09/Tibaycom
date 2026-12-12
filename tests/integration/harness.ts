@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import { getPlatformProxy, type PlatformProxy } from 'wrangler';
-import type { PaypalSubscription } from '@/server/paypal';
+import type { PaypalOrder, PaypalSubscription } from '@/server/paypal';
 import { setTestEnv } from '../stubs/cloudflare-context';
 
 export const SITE = 'http://localhost:3000';
@@ -50,6 +50,10 @@ export const outbound = {
   emails: [] as { to: string[]; subject: string }[],
   /** What PayPal's API "knows": the source of truth the server must consult. */
   paypalSubscriptions: new Map<string, PaypalSubscription>(),
+  /** One-time orders the server created at the fake PayPal. */
+  paypalOrders: new Map<string, PaypalOrder>(),
+  /** How many times money was actually taken for a one-time order. */
+  paypalCaptures: 0,
   /** Subscription ids the server asked PayPal to cancel. */
   paypalCancelled: [] as string[],
   paypalDown: false,
@@ -108,6 +112,25 @@ export function installFetchMock() {
         const value = planMatch[1] === PAYPAL.monthly ? '399.00' : planMatch[1] === PAYPAL.annual ? '3990.00' : null;
         if (!value) return json({ message: 'The specified resource does not exist.' }, 404);
         return json({ id: planMatch[1], billing_cycles: [{ tenure_type: 'REGULAR', sequence: 1, pricing_scheme: { fixed_price: { value, currency_code: 'PHP' } } }] });
+      }
+      // One-time payments (Orders API). The fake buyer "approves" when a test calls `approvePaypalOrder`.
+      if (path === '/v2/checkout/orders' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { purchase_units: { custom_id?: string; amount: { currency_code: string; value: string } }[] };
+        const order: PaypalOrder = { id: `ORDER${String(++paypalCounter).padStart(10, '0')}`, status: 'CREATED', purchase_units: [{ custom_id: body.purchase_units[0]!.custom_id, amount: body.purchase_units[0]!.amount }] };
+        outbound.paypalOrders.set(order.id, order);
+        return json(order, 201);
+      }
+      const orderMatch = path.match(/^\/v2\/checkout\/orders\/([^/]+)(\/capture)?$/);
+      if (orderMatch) {
+        const order = outbound.paypalOrders.get(decodeURIComponent(orderMatch[1]!));
+        if (!order) return json({ message: 'The specified resource does not exist.' }, 404);
+        if (!orderMatch[2]) return json(order);
+        if (order.status !== 'APPROVED') return json({ message: 'The requested action could not be performed.' }, 422); // not approved, or already captured
+        const unit = order.purchase_units![0]!;
+        order.status = 'COMPLETED';
+        unit.payments = { captures: [{ id: `CAPTURE${String(++paypalCounter).padStart(8, '0')}`, status: 'COMPLETED', amount: unit.amount, seller_receivable_breakdown: { paypal_fee: { value: '17.96' } }, create_time: new Date().toISOString() }] };
+        outbound.paypalCaptures += 1;
+        return json(order, 201);
       }
       const match = path.match(/^\/v1\/billing\/subscriptions\/([^/]+)(\/cancel)?$/);
       const subscription = match && outbound.paypalSubscriptions.get(decodeURIComponent(match[1]!));
@@ -188,6 +211,14 @@ export async function call(handler: Handler, options: CallOptions = {}) {
     data = { text };
   }
   return { status: response.status, data, headers: response.headers };
+}
+
+/** The buyer approves a one-time order in the PayPal window (nothing is charged until the server captures it). */
+export function approvePaypalOrder(orderId: string) {
+  const order = outbound.paypalOrders.get(orderId);
+  if (!order) throw new Error(`No such PayPal order in the fake: ${orderId}`);
+  order.status = 'APPROVED';
+  return order;
 }
 
 /** Builds a PayPal webhook delivery. `signed: false` (or a changed body) makes the fake verification API answer FAILURE. */

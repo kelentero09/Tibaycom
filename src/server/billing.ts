@@ -11,12 +11,17 @@ import { ApiError } from './http';
 import {
   PAYPAL_GRACE_MS,
   cancelPaypalSubscription,
+  capturePaypalOrder,
+  createPaypalOrder,
   getPaypalConfig,
+  getPaypalOrder,
   getPaypalPlanPrice,
   getPaypalSubscription,
+  isPaypalOrderId,
   isPaypalSubscriptionId,
   paypalCentavos,
   paypalPlanInterval,
+  type PaypalOrder,
   type PaypalRefund,
   type PaypalSale,
   type PaypalSubscription,
@@ -182,6 +187,171 @@ export async function activatePaypalSubscription(user: { id: string }, subscript
   return { status: result === 'active' ? 'active' : 'pending' };
 }
 
+/* ------------------------------------------------------------------ */
+/* One-time payments: one charge for one period, never repeated        */
+/* ------------------------------------------------------------------ */
+
+const PERIOD_LABEL: Record<BillingInterval, string> = { monthly: '1 month', annual: '1 year' };
+
+/**
+ * Starts a one-time payment. The order is created by the server at today's price and remembered as a pending
+ * payment, so the amount, the plan and the buyer are ours from the start — nothing about them comes from the browser.
+ */
+export async function createOneTimeOrder(user: { id: string }, interval: BillingInterval): Promise<{ orderId: string }> {
+  const paypal = getPaypalConfig();
+  if (!paypal) throw new ApiError(503, 'PayPal payments are not available right now.');
+  const db = getDb();
+  const current = await db.select().from(subscriptions).where(eq(subscriptions.userId, user.id)).get();
+  if (current?.providerSubscriptionId && isSubscriptionActive(current))
+    throw new ApiError(409, 'Your Premium already renews automatically through PayPal. Cancel that first if you would rather pay for one period at a time.');
+  const amount = (await getPlanConfig()).pricing[interval];
+  let order: PaypalOrder;
+  try {
+    order = await createPaypalOrder({ centavos: amount, customId: `${user.id}:${interval}`, description: `Tibay PH Premium - ${PERIOD_LABEL[interval]} (one-time payment)` });
+  } catch (error) {
+    console.error('[billing] PayPal order could not be created', error);
+    throw new ApiError(502, 'We could not reach PayPal to start your payment. You have not been charged — please try again.');
+  }
+  await db.insert(payments).values({ id: newId(), userId: user.id, interval, status: 'pending', amount, checkoutSessionId: order.id, paymentMethod: 'paypal', livemode: paypal.live });
+  return { orderId: order.id };
+}
+
+/**
+ * Applies a one-time order exactly once. `order` must come from PayPal's API. Premium time is added only when PayPal
+ * shows a completed capture, in PHP, for at least the amount we asked for, on an order this server created.
+ * The paid time starts where the member's current Premium ends, so paying early never loses days.
+ */
+export async function applyPaypalOrder(order: PaypalOrder, source: 'webhook' | 'return', expectedUserId?: string): Promise<PaypalSyncResult> {
+  if (!getPaypalConfig()) return 'rejected';
+  const db = getDb();
+  const reject = async (reason: string): Promise<PaypalSyncResult> => {
+    await audit({ actorType: 'system', action: 'payment.rejected', targetType: 'paypal_order', targetId: order.id, metadata: { reason, source } });
+    return 'rejected';
+  };
+
+  const row = await db.select().from(payments).where(eq(payments.checkoutSessionId, order.id)).get();
+  if (!row) return reject('unknown_order'); // not created by this server
+  if (expectedUserId && row.userId !== expectedUserId) return reject('user_mismatch');
+  if (row.status === 'paid') return 'active'; // already applied
+  if (row.status === 'refunded') return 'ended';
+
+  const capture = order.purchase_units?.[0]?.payments?.captures?.find((c) => c.status === 'COMPLETED');
+  if (order.status !== 'COMPLETED' || !capture) return 'pending'; // approved or under review: no money has moved yet
+  if (capture.amount?.currency_code !== 'PHP') return reject('currency_mismatch');
+  const amount = paypalCentavos(capture.amount.value);
+  if (amount < row.amount) {
+    await reportProblem('payment_rejected', `PayPal order ${order.id} paid ${formatPHP(amount)} but ${formatPHP(row.amount)} was due. Premium was not granted; refund it in the PayPal dashboard.`);
+    return reject('amount_mismatch');
+  }
+  const userId = row.userId;
+  const account = userId ? await db.select({ email: users.email, banned: users.banned }).from(users).where(eq(users.id, userId)).get() : undefined;
+  if (!userId || !account) {
+    await reportProblem('payment_rejected', `PayPal order ${order.id} was paid for an account that no longer exists. Refund it in the PayPal dashboard.`);
+    return reject('unknown_user');
+  }
+  if (account.banned) {
+    await reportProblem('payment_rejected', `PayPal order ${order.id} was paid by a banned account (${userId}). Refund it in the PayPal dashboard.`);
+    return reject('banned_user');
+  }
+
+  const interval = row.interval;
+  const now = Date.now();
+  const captured = capture.create_time ? Date.parse(capture.create_time) : NaN;
+  const paidAt = Number.isFinite(captured) ? captured : now;
+  const fee = Math.min(amount, paypalCentavos(capture.seller_receivable_breakdown?.paypal_fee?.value));
+
+  // Claiming the payment row is the single atomic step that decides who applies this order: webhook retries and the
+  // browser call can race freely, and only the one that flips the row adds time. (A row closed out as stale by the
+  // daily sweep is still honoured — the money did arrive.)
+  const claimed = await db.all<{ id: string }>(sql`
+    UPDATE payments SET status = 'paid', amount = ${amount}, fee = ${fee}, net_amount = ${amount - fee}, provider_payment_id = ${capture.id}, paid_at = ${paidAt}, updated_at = ${now}
+    WHERE id = ${row.id} AND status IN ('pending', 'expired')
+    RETURNING id`);
+  if (!claimed.length) return 'active';
+
+  let start = now;
+  let end = now;
+  let firstPeriod = false;
+  try {
+    let written = false;
+    for (let attempt = 0; attempt < 5 && !written; attempt++) {
+      const current = await db.select({ status: subscriptions.status, end: subscriptions.currentPeriodEnd }).from(subscriptions).where(eq(subscriptions.userId, userId)).get();
+      const running = !!current && current.status === 'active' && current.end.getTime() > now;
+      start = running ? current.end.getTime() : now;
+      end = addInterval(start, interval);
+      firstPeriod = !running;
+      // Guarded on the values just read: if another payment moved the period in between, read again and re-add.
+      const rows = current
+        ? await db.all<{ id: string }>(sql`
+            UPDATE subscriptions SET interval = ${interval}, status = 'active', price_amount = ${amount},
+              current_period_start = ${running ? sql`current_period_start` : sql`${now}`}, current_period_end = ${end},
+              cancel_at_period_end = 0, reminder_sent_at = NULL, updated_at = ${now}
+            WHERE user_id = ${userId} AND status = ${current.status} AND current_period_end = ${current.end.getTime()}
+            RETURNING id`)
+        : await db.all<{ id: string }>(sql`
+            INSERT INTO subscriptions (id, user_id, interval, status, price_amount, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at)
+            VALUES (${newId()}, ${userId}, ${interval}, 'active', ${amount}, ${now}, ${end}, 0, ${now}, ${now})
+            ON CONFLICT(user_id) DO NOTHING
+            RETURNING id`);
+      written = rows.length > 0;
+    }
+    if (!written) throw new Error(`Could not add the paid period for PayPal order ${order.id}`);
+    await db.run(sql`UPDATE payments SET period_start = ${start}, period_end = ${end} WHERE id = ${row.id}`);
+  } catch (error) {
+    // Hand the payment back so the next delivery (PayPal retries the webhook) applies it; nothing is lost or doubled.
+    await db.run(sql`UPDATE payments SET status = 'pending', provider_payment_id = NULL, paid_at = NULL WHERE id = ${row.id}`);
+    throw error;
+  }
+
+  await audit({ actorId: userId, actorType: 'system', action: 'payment.paid', targetType: 'payment', targetId: row.id, metadata: { amount, fee, interval, providerPaymentId: capture.id, orderId: order.id, oneTime: true } });
+  await audit({ actorId: userId, actorType: 'system', action: firstPeriod ? 'subscription.activated' : 'subscription.extended', targetType: 'paypal_order', targetId: order.id, metadata: { interval, amount, source } });
+  await sendEmail({
+    to: account.email,
+    subject: 'Your Tibay PH Premium is active',
+    heading: 'Payment received — thank you!',
+    paragraphs: [
+      `We received your one-time payment of ${formatPHP(amount)} for ${PERIOD_LABEL[interval]} of Tibay PH Premium.`,
+      `Premium is active until ${formatDate(new Date(end))}. It does not renew by itself and you will not be charged again unless you choose to pay. We will email you a reminder before it ends.`,
+    ],
+    action: { label: 'View subscription', url: `${getEnv().PUBLIC_SITE_URL}/account/subscription` },
+  });
+  return 'active';
+}
+
+/** Called by the browser after the buyer approves a one-time payment: takes the money, then applies it. */
+export async function captureOneTimeOrder(user: { id: string }, orderId: string, ip: string): Promise<{ status: 'active' | 'pending' }> {
+  if (!getPaypalConfig()) throw new ApiError(503, 'PayPal payments are not available right now.');
+  if (!isPaypalOrderId(orderId)) throw new ApiError(422, 'That is not a PayPal payment.');
+  // Only the member who started the order may finish it — checked before any money is taken.
+  const row = await getDb().select({ userId: payments.userId, status: payments.status }).from(payments).where(eq(payments.checkoutSessionId, orderId)).get();
+  if (!row || row.userId !== user.id) throw new ApiError(404, 'We could not find that payment on your account.');
+  if (row.status === 'paid') return { status: 'active' };
+  let order: PaypalOrder;
+  try {
+    order = await capturePaypalOrder(orderId);
+  } catch (error) {
+    console.error('[billing] PayPal capture failed', error);
+    throw new ApiError(502, 'We could not reach PayPal to confirm your payment. If you were charged, Premium will activate automatically in a few minutes.');
+  }
+  const result = await applyPaypalOrder(order, 'return', user.id);
+  if (result === 'rejected' || result === 'ended') {
+    await audit({ actorId: user.id, actorType: 'user', action: 'payment.activation_refused', targetType: 'paypal_order', targetId: orderId, ip });
+    throw new ApiError(409, 'This PayPal payment could not be applied to your account. Please contact support if you were charged.');
+  }
+  return { status: result === 'active' ? 'active' : 'pending' };
+}
+
+/** `PAYMENT.CAPTURE.COMPLETED` — the safety net for a one-time payment whose browser call never arrived. */
+export async function recordPaypalCapture(capture: { id?: string; supplementary_data?: { related_ids?: { order_id?: string } } }) {
+  const orderId = capture.supplementary_data?.related_ids?.order_id;
+  if (!orderId || !isPaypalOrderId(orderId)) return;
+  const known = await getDb().select({ id: payments.id }).from(payments).where(eq(payments.checkoutSessionId, orderId)).get();
+  if (!known) return; // a different product on the same PayPal account
+  const result = await applyPaypalOrder(await getPaypalOrder(orderId), 'webhook');
+  // PayPal's order record can trail the capture by a moment; failing here makes PayPal redeliver the event.
+  if (result === 'pending') throw new Error(`PayPal order ${orderId} does not show capture ${capture.id} as completed yet`);
+}
+
 /** `PAYMENT.SALE.COMPLETED` — a first or renewal charge. Extends the period and records the money exactly once. */
 export async function recordPaypalSale(sale: PaypalSale) {
   const config = getPaypalConfig();
@@ -264,7 +434,10 @@ async function applyRefund(row: PaymentRow, refunded: number) {
     const subscription = await db.select().from(subscriptions).where(eq(subscriptions.userId, row.userId)).get();
     // Only roll back when this payment is what currently grants access.
     if (subscription && subscription.currentPeriodEnd.getTime() === row.periodEnd.getTime()) {
-      await db.update(subscriptions).set({ status: 'revoked', currentPeriodEnd: new Date(), providerSubscriptionId: null, updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
+      // A one-time payment made early sits on top of time that was already paid for: taking it back must leave that earlier time alone.
+      const earlierTime = !subscription.providerSubscriptionId && subscription.status === 'active' && row.periodStart && row.periodStart.getTime() > Date.now();
+      if (earlierTime) await db.update(subscriptions).set({ currentPeriodEnd: row.periodStart!, updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
+      else await db.update(subscriptions).set({ status: 'revoked', currentPeriodEnd: new Date(), providerSubscriptionId: null, updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
       if (subscription.providerSubscriptionId) {
         try {
           await cancelPaypalSubscription(subscription.providerSubscriptionId, 'Payment refunded');
@@ -391,7 +564,7 @@ export async function runSubscriptionMaintenance(now = new Date()) {
       to: sub.email,
       subject: 'Your Tibay PH Premium ends soon',
       heading: `Premium ends on ${formatDate(sub.end)}`,
-      paragraphs: ['To keep all your projects visible and your branding on quotations, subscribe to Premium from your subscription page once this period ends.'],
+      paragraphs: ['To keep all your projects visible and your branding on quotations, renew Premium from your subscription page. Nothing is charged unless you choose to pay.'],
       action: { label: 'View subscription', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
     });
     await db.update(subscriptions).set({ reminderSentAt: now }).where(eq(subscriptions.id, sub.id));
