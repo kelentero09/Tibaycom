@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, Check, FileText, Images, QrCode, Search } from 'lucide-react';
-import { PostCard } from '@/components/community/post-card';
+import { PostCard, type PostCardData } from '@/components/community/post-card';
 import { MemberHome } from '@/components/home/member-home';
 import { PricingTable } from '@/components/pricing-table';
 import { ProfessionalCard } from '@/components/professional-card';
@@ -21,12 +21,41 @@ const MEMBERS_TEXT = 'Joined by 5,000+ members and growing';
 
 const featuredProfessions = ['general-contractor', 'architect', 'civil-engineer', 'electrician', 'plumber', 'carpenter', 'painter', 'welder'];
 
+/** Rough rendered height (px) of a PostCard in the two-column desktop layout, where a card is about 520px wide inside. */
+function estimatePostHeight(post: PostCardData) {
+  const shown = post.body.length > 400 ? post.body.slice(0, 400) : post.body;
+  const lines = shown.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 62)), 0);
+  const n = post.photos.length;
+  const photos = n === 0 ? 0 : n === 1 ? 337 : Math.ceil(n / 2) * 263 + 12;
+  return 180 + lines * 26 + (post.body.length > 400 ? 24 : 0) + (post.project ? 24 : 0) + photos;
+}
+
+/** Splits posts into two columns, always adding the next post to the column that is shorter so far. */
+function balanceColumns(posts: PostCardData[]) {
+  const left: { post: PostCardData; index: number }[] = [];
+  const right: typeof left = [];
+  let leftHeight = 0;
+  let rightHeight = 0;
+  posts.forEach((post, index) => {
+    const height = estimatePostHeight(post) + 16;
+    if (rightHeight < leftHeight) {
+      right.push({ post, index });
+      rightHeight += height;
+    } else {
+      left.push({ post, index });
+      leftHeight += height;
+    }
+  });
+  return [left, right];
+}
+
 export default async function HomePage() {
   const session = await getSession();
   // Members get their own home: shortcuts, the community feed and professionals nearby.
   if (session) return <MemberHome user={{ id: session.user.id, name: session.user.name }} />;
   const [config, latest, t, faces, feed] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getMemberAvatars(5), getFeed(feedQuerySchema.parse({}), null)]);
   const posts = [...feed.featured, ...feed.posts].slice(0, 6);
+  const postColumns = balanceColumns(posts);
   const joinHref = '/register';
   return (
     <>
@@ -120,14 +149,19 @@ export default async function HomePage() {
                 See all posts →
               </Link>
             </div>
-            <ul className="grid items-start gap-4 lg:grid-cols-2">
-              {posts.map((post) => (
-                <li key={post.id}>
-                  {/* Visitors can read everything; hearting or commenting sends them to log in first. */}
-                  <PostCard post={post} viewer={{ signedIn: false, isAuthor: false }} />
-                </li>
+            {/* Masonry: each post goes under the shorter column. On a phone the columns dissolve (`contents`) and `order` restores newest-first. */}
+            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+              {postColumns.map((column, c) => (
+                <ul key={c} className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+                  {column.map(({ post, index }) => (
+                    <li key={post.id} style={{ order: index }}>
+                      {/* Visitors can read everything; hearting or commenting sends them to log in first. */}
+                      <PostCard post={post} viewer={{ signedIn: false, isAuthor: false }} />
+                    </li>
+                  ))}
+                </ul>
               ))}
-            </ul>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-4 shadow-card">
               <p className="text-sm text-muted-foreground">Join free to post updates, heart and comment.</p>
               <div className="flex gap-2">
