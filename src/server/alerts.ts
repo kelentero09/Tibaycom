@@ -24,7 +24,7 @@ const THROTTLE_MS = 60 * 60 * 1000;
 
 async function deliver(kind: AlertKind, message: string, occurrences: number) {
   const env = getEnv();
-  const title = `[Tibay] ${ALERT_LABELS[kind]}`;
+  const title = `[Tibay PH] ${ALERT_LABELS[kind]}`;
   const body = `${message}\n\nOccurrences since the last alert: ${occurrences}\nEnvironment: ${env.APP_ENV}\nDetails: ${env.PUBLIC_SITE_URL}/admin/system`;
   const tasks: Promise<unknown>[] = [];
 

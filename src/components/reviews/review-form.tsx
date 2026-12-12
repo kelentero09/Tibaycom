@@ -102,7 +102,7 @@ export function ReviewForm({ username, businessName, existing }: Props) {
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {!rating ? 'Choose a star rating to post. ' : body.trim().length < 10 ? 'Write at least 10 characters to post. ' : ''}Your review is public. Your full name is only shown if you have a public Tibay page.
+          {!rating ? 'Choose a star rating to post. ' : body.trim().length < 10 ? 'Write at least 10 characters to post. ' : ''}Your review is public. Your full name is only shown if you have a public Tibay PH page.
         </p>
         <div className="flex gap-2">
           {existing && (

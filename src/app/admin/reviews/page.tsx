@@ -23,7 +23,7 @@ export default async function AdminReviewsPage({ searchParams }: { searchParams:
         { key: 'rating', header: 'Stars' },
         { key: 'body', header: 'Review' },
         { key: 'authorEmail', header: 'Author' },
-        { key: 'verified', header: 'Contacted via Tibay', type: 'boolean' },
+        { key: 'verified', header: 'Contacted via Tibay PH', type: 'boolean' },
         { key: 'openReports', header: 'Open reports' },
         { key: 'status', header: 'Status', type: 'badge', badges: { active: 'success', hidden: 'destructive' } },
       ]}

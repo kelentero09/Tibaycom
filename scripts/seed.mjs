@@ -73,7 +73,7 @@ function addSubscription(userId, { interval, status, startDaysAgo, endInDays, pr
 
 // --- Accounts you can log in with (password: tibay-dev-password) ---
 // NOTE: the admin area also requires two-factor authentication: log in as the admin, open Account settings and set up 2FA.
-addUser({ name: 'Tibay Admin', email: 'admin@tibay.test', role: 'admin', daysAgo: 120 });
+addUser({ name: 'Tibay PH Admin', email: 'admin@tibay.test', role: 'admin', daysAgo: 120 });
 
 const free = addUser({ name: 'Juan Dela Cruz', email: 'free@tibay.test', daysAgo: 45 });
 const freeProfile = addProfile(free, {

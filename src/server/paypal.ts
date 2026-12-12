@@ -36,7 +36,7 @@ export type PaypalSubscription = {
   id: string;
   plan_id?: string;
   status?: 'APPROVAL_PENDING' | 'APPROVED' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' | 'EXPIRED' | (string & {});
-  /** Set by our button to the Tibay user id when the subscription is created. */
+  /** Set by our button to the Tibay PH user id when the subscription is created. */
   custom_id?: string;
   billing_info?: {
     next_billing_time?: string;

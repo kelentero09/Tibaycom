@@ -24,7 +24,7 @@
     "APP_ENV": "development",
     "PUBLIC_SITE_URL": "http://localhost:3000",
     "SUPPORT_EMAIL": "support@example.com",
-    "EMAIL_FROM": "Tibay <no-reply@example.com>",
+    "EMAIL_FROM": "Tibay PH <no-reply@example.com>",
     "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
     // PayPal billing plans (paypal.com/billing/plans). These two are LIVE plans: they only work with
     // PAYPAL_ENV "live" and a live REST app's PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET / PAYPAL_WEBHOOK_ID secrets.
@@ -46,7 +46,7 @@
         // The free workers.dev address; change to the custom domain when one is added.
         "PUBLIC_SITE_URL": "https://tibay.kelentero09.workers.dev",
         "SUPPORT_EMAIL": "support@example.com",
-        "EMAIL_FROM": "Tibay <no-reply@example.com>",
+        "EMAIL_FROM": "Tibay PH <no-reply@example.com>",
         // Real Turnstile widget "Tibay" (managed), allowed for the workers.dev hostname only.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGljqm14SUQ75LXf",
         // Meta (Facebook) Pixel. Uncomment and paste the Pixel ID (digits only, from Meta Events Manager) to

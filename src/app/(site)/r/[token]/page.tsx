@@ -67,7 +67,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ token: 
 
       {messages.every((m) => m.sender !== 'pro') && <p className="text-center text-sm text-muted-foreground">{businessName} has not replied yet. Keep this link — their reply will appear here.</p>}
 
-      {profileActive ? <ThreadReplyForm token={token} businessName={businessName} /> : <Alert variant="warning">{businessName} is no longer accepting messages on Tibay.</Alert>}
+      {profileActive ? <ThreadReplyForm token={token} businessName={businessName} /> : <Alert variant="warning">{businessName} is no longer accepting messages on Tibay PH.</Alert>}
 
       <p className="text-xs text-muted-foreground">Conversations are deleted {INQUIRY_RETENTION_DAYS} days after the last message.</p>
     </div>

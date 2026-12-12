@@ -20,7 +20,7 @@ export async function setupTestPlatform(overrides: Partial<CloudflareEnv> = {}) 
     APP_ENV: 'test',
     PUBLIC_SITE_URL: SITE,
     SUPPORT_EMAIL: 'support@tibay.test',
-    EMAIL_FROM: 'Tibay <no-reply@tibay.test>',
+    EMAIL_FROM: 'Tibay PH <no-reply@tibay.test>',
     BETTER_AUTH_SECRET: 'integration-secret-integration-secret',
     TURNSTILE_SECRET_KEY: 'turnstile-secret',
     RESEND_API_KEY: 're_test',

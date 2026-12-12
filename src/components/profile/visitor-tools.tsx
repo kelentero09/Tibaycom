@@ -48,7 +48,7 @@ export function InquiryDialog({ username, businessName, siteKey, size = 'lg' }: 
           <Send aria-hidden /> Request a quotation
         </Button>
       </DialogTrigger>
-      <DialogContent title={`Contact ${businessName}`} description="Describe your project. They can reply here on Tibay or contact you directly.">
+      <DialogContent title={`Contact ${businessName}`} description="Describe your project. They can reply here on Tibay PH or contact you directly.">
         {sent ? (
           <div className="grid gap-4">
             <Alert variant="success">Your request was sent to {businessName}.</Alert>
@@ -101,7 +101,7 @@ export function InquiryDialog({ username, businessName, siteKey, size = 'lg' }: 
             <Button type="submit" variant="accent" loading={loading}>
               Send request
             </Button>
-            <p className="text-xs text-muted-foreground">Your details are shared only with this professional. Tibay keeps the conversation for 180 days after the last message.</p>
+            <p className="text-xs text-muted-foreground">Your details are shared only with this professional. Tibay PH keeps the conversation for 180 days after the last message.</p>
           </form>
         )}
       </DialogContent>
@@ -142,7 +142,7 @@ export function ShareTools({ url, businessName }: { url: string; businessName: s
           <div className="mx-auto flex size-48 items-center justify-center rounded-lg border bg-white p-2">
             {qr ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt={`QR code linking to ${businessName} on Tibay`} className="size-full" />
+              <img src={qr} alt={`QR code linking to ${businessName} on Tibay PH`} className="size-full" />
             ) : (
               <QrCode className="size-8 animate-pulse text-muted-foreground" aria-hidden />
             )}
@@ -165,7 +165,7 @@ export function ShareTools({ url, businessName }: { url: string; businessName: s
               </a>
             </Button>
             {canShare && (
-              <Button variant="outline" className="sm:col-span-2" onClick={() => void navigator.share({ title: `${businessName} on Tibay`, url }).catch(() => undefined)}>
+              <Button variant="outline" className="sm:col-span-2" onClick={() => void navigator.share({ title: `${businessName} on Tibay PH`, url }).catch(() => undefined)}>
                 <Share2 aria-hidden /> More options
               </Button>
             )}
@@ -206,7 +206,7 @@ export function ReportDialog({ username, siteKey }: { username: string; siteKey:
       <DialogTrigger className="inline-flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:underline">
         <Flag className="size-3.5" aria-hidden /> Report this profile
       </DialogTrigger>
-      <DialogContent title="Report this profile" description="Tell us what is wrong. Reports are reviewed by the Tibay team.">
+      <DialogContent title="Report this profile" description="Tell us what is wrong. Reports are reviewed by the Tibay PH team.">
         <form onSubmit={submit} className="grid gap-4" noValidate>
           <FormError message={error} />
           <Field label="Reason" htmlFor="rp-reason" required>

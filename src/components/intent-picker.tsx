@@ -11,8 +11,8 @@ const ICONS: Record<Intent, React.ComponentType<{ className?: string }>> = {
   seeking_contractor: House,
 };
 
-/** Four large radio cards: what the member is on Tibay for. */
-export function IntentPicker({ value, onChange, legend = 'What brings you to Tibay?', idPrefix = 'intent' }: { value: Intent | null; onChange: (intent: Intent) => void; legend?: string; idPrefix?: string }) {
+/** Four large radio cards: what the member is on Tibay PH for. */
+export function IntentPicker({ value, onChange, legend = 'What brings you to Tibay PH?', idPrefix = 'intent' }: { value: Intent | null; onChange: (intent: Intent) => void; legend?: string; idPrefix?: string }) {
   return (
     <fieldset className="grid gap-2.5">
       <legend className="mb-2.5 text-sm font-medium">{legend}</legend>

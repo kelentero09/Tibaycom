@@ -49,7 +49,7 @@ Not done by design: production deployment, live payments (both need the owner's 
 9. "Filipino" covers navigation, landing, sign-up / log-in, directory and pricing. Deeper screens, emails and legal pages remain in English.
 3. Locations come from the PSGC (82 provinces including "Metro Manila" as a pseudo-province; 1,634 cities/municipalities). Cotabato City and Isabela City are filed under Maguindanao and Basilan.
 4. Downgrades hide content above Free limits and never delete it.
-5. Refunds are initiated in the PayPal dashboard, not from Tibay's admin. A cancelled subscription cannot be resumed; the member subscribes again after the paid period ends.
+5. Refunds are initiated in the PayPal dashboard, not from Tibay PH's admin. A cancelled subscription cannot be resumed; the member subscribes again after the paid period ends.
 6. The directory sorts by most recently updated. Premium does not buy ranking.
 7. Sessions last 30 days. Admins must use TOTP 2FA.
 

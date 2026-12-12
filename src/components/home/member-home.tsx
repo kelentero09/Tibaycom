@@ -63,7 +63,7 @@ export async function MemberHome({ user }: { user: { id: string; name: string } 
           <h1 id="welcome-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {greeting()}, {firstName}!
           </h1>
-          <p className="text-muted-foreground">Here is what is happening in the Tibay community today.</p>
+          <p className="text-muted-foreground">Here is what is happening in the Tibay PH community today.</p>
         </div>
         <nav aria-label="Shortcuts" className="flex flex-wrap gap-2">
           {actions.map(({ href, label, icon: Icon, count }) => (
@@ -167,7 +167,7 @@ export async function MemberHome({ user }: { user: { id: string; name: string } 
           <section className="grid gap-3" aria-labelledby="nearby-title">
             <div className="flex items-end justify-between gap-3">
               <h2 id="nearby-title" className="font-semibold">
-                {profile?.province && nearby.results.length > 1 ? `Professionals in ${profile.province}` : 'Professionals on Tibay'}
+                {profile?.province && nearby.results.length > 1 ? `Professionals in ${profile.province}` : 'Professionals on Tibay PH'}
               </h2>
               <Link href={profile?.province ? `/directory?province=${encodeURIComponent(profile.province)}` : '/directory'} className="text-sm font-medium text-accent underline-offset-4 hover:underline">
                 See all →

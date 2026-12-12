@@ -155,7 +155,7 @@ describe('successful payment', () => {
 
     expect(await one('SELECT status, amount, fee, net_amount, payment_method, period_end FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', amount: 39_900, fee: 1796, net_amount: 38_104, payment_method: 'paypal', period_end: row!.current_period_end });
     expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.paid' AND actor_id = ?", user)).toBe(1);
-    expect(outbound.emails.map((e) => e.subject)).toEqual(['Your Tibay Premium is active']);
+    expect(outbound.emails.map((e) => e.subject)).toEqual(['Your Tibay PH Premium is active']);
     expect(await plan(user)).toBe('premium');
   });
 
@@ -196,7 +196,7 @@ describe('duplicate and replayed payments', () => {
 });
 
 describe('payment integrity checks', () => {
-  it('ignores subscriptions to plans that are not Tibay’s', async () => {
+  it('ignores subscriptions to plans that are not Tibay PH’s', async () => {
     const user = await buyer();
     const sub = paypalSubscription(user, { plan_id: 'P-SOMEOTHERPRODUCT' });
     expect((await webhook(saleEvent('WH-foreign-plan', sale(sub)))).status).toBe(200);
@@ -238,7 +238,7 @@ describe('renewal, cancellation, expiry and downgrade', () => {
     expect(added).toBeLessThan(30.1);
     expect(after!.current_period_start).toBe(before!.current_period_start);
     expect(await paidCount(user)).toBe(2);
-    expect(outbound.emails.filter((e) => e.subject === 'Your Tibay Premium is active')).toHaveLength(1); // welcome email only once
+    expect(outbound.emails.filter((e) => e.subject === 'Your Tibay PH Premium is active')).toHaveLength(1); // welcome email only once
   });
 
   it('adds no time when a renewal charge fails, and records the failure', async () => {
@@ -310,7 +310,7 @@ describe('renewal, cancellation, expiry and downgrade', () => {
     const result = await runSubscriptionMaintenance();
     expect(result.expired).toBeGreaterThanOrEqual(1);
     expect((await subscription('lapser'))?.status).toBe('expired');
-    expect(outbound.emails.some((e) => e.to[0] === 'lapser@tibay.test' && e.subject === 'Your Tibay Premium has ended')).toBe(true);
+    expect(outbound.emails.some((e) => e.to[0] === 'lapser@tibay.test' && e.subject === 'Your Tibay PH Premium has ended')).toBe(true);
     expect(await plan('lapser')).toBe('free');
     expect(await count("SELECT COUNT(*) AS n FROM projects WHERE profile_id = 'profile-lapser'")).toBe(5);
     expect((await call(createProject, { as: 'lapser', body: project })).status).toBe(402);
@@ -329,7 +329,7 @@ describe('renewal, cancellation, expiry and downgrade', () => {
 
     await runSubscriptionMaintenance();
     await runSubscriptionMaintenance();
-    const reminders = outbound.emails.filter((e) => e.subject === 'Your Tibay Premium ends soon');
+    const reminders = outbound.emails.filter((e) => e.subject === 'Your Tibay PH Premium ends soon');
     expect(reminders.filter((e) => e.to[0] === 'soon@tibay.test')).toHaveLength(1);
     expect(reminders.filter((e) => e.to[0] === 'quitter@tibay.test')).toHaveLength(0);
     expect(reminders.filter((e) => e.to[0] === 'auto@tibay.test')).toHaveLength(0);
@@ -378,7 +378,7 @@ describe('refunds', () => {
   });
 });
 
-describe('Tibay ending Premium also ends the PayPal charges', () => {
+describe('Tibay PH ending Premium also ends the PayPal charges', () => {
   const admin = (action: string, body: unknown) => call(adminAction, { as: 'billing-admin', body, params: { action } });
   const rejection = async (subscriptionId: string) => (await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'payment.rejected' AND target_id = ?", subscriptionId))?.metadata;
   const lapse = (user: string) => env.DB.prepare('UPDATE subscriptions SET current_period_end = ? WHERE user_id = ?').bind(Date.now() - DAY, user).run();
@@ -438,10 +438,10 @@ describe('Tibay ending Premium also ends the PayPal charges', () => {
     const user = await buyer();
     const sub = paypalSubscription(user);
     await activate(user, sub.id);
-    expect(await stopPaypalBilling(user, 'Tibay account deleted')).toBe(sub.id);
+    expect(await stopPaypalBilling(user, 'Tibay PH account deleted')).toBe(sub.id);
     expect(outbound.paypalCancelled).toEqual([sub.id]);
     expect((await subscription(user))?.provider_subscription_id).toBeNull();
-    expect(await stopPaypalBilling(user, 'Tibay account deleted')).toBeNull(); // nothing left to cancel
+    expect(await stopPaypalBilling(user, 'Tibay PH account deleted')).toBeNull(); // nothing left to cancel
 
     const orphan = paypalSubscription('deleted-account');
     await webhook(saleEvent('WH-orphan', sale(orphan)));
@@ -454,7 +454,7 @@ describe('Tibay ending Premium also ends the PayPal charges', () => {
     const sub = paypalSubscription(user);
     await activate(user, sub.id);
     outbound.paypalDown = true;
-    await expect(stopPaypalBilling(user, 'Tibay account deleted')).rejects.toThrow();
+    await expect(stopPaypalBilling(user, 'Tibay PH account deleted')).rejects.toThrow();
     outbound.paypalDown = false;
     expect((await subscription(user))?.provider_subscription_id).toBe(sub.id);
   });

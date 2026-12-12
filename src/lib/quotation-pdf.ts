@@ -10,7 +10,7 @@ export type QuotationBranding = {
   email: string;
   /** Premium only: the server sends a logo URL only when the plan allows custom branding. */
   logoUrl: string | null;
-  /** Free plans carry a small "Made with Tibay" footer. */
+  /** Free plans carry a small "Made with Tibay PH" footer. */
   showPlatformFooter: boolean;
 };
 
@@ -164,7 +164,7 @@ export async function buildQuotationPdf(quotation: QuotationDocument, branding: 
     doc.setPage(page).setFont('helvetica', 'normal').setFontSize(8).setTextColor(...muted);
     doc.text(`${quotation.number} · Page ${page} of ${pages}`.replace('·', '-'), right, pageHeight - 10, { align: 'right' });
     // The address the document was actually made on, never a hard-coded one that may not belong to this site.
-    if (branding.showPlatformFooter) doc.text(`Made with Tibay${typeof window === 'undefined' ? '' : ` - ${window.location.host}`}`, margin, pageHeight - 10);
+    if (branding.showPlatformFooter) doc.text(`Made with Tibay PH${typeof window === 'undefined' ? '' : ` - ${window.location.host}`}`, margin, pageHeight - 10);
   }
   return doc;
 }

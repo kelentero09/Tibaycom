@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <Prose title="Privacy Policy" updated={pixel ? 'December 2026' : 'November 2026'}>
       <p>
-        This policy explains how Tibay (“we”, “us”) collects, uses and protects personal data in accordance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173), its Implementing Rules and
+        This policy explains how Tibay PH (“we”, “us”) collects, uses and protects personal data in accordance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173), its Implementing Rules and
         Regulations, and issuances of the National Privacy Commission (NPC).
       </p>
       <h2>Information we collect</h2>
@@ -32,11 +32,11 @@ export default function PrivacyPage() {
       </ul>
       <p>We do not sell personal data.{pixel ? ' Advertising measurement is described under “Cookies and advertising” below and happens only with your consent.' : ' We do not use it for third-party advertising.'}</p>
       <h2>Messages sent to professionals</h2>
-      <p>When a visitor sends a quotation request through a profile, the name, contact details and message are delivered to that professional only — by email and in their private requests inbox on Tibay. Requests are deleted automatically after 180 days, and the professional can delete them sooner.</p>
+      <p>When a visitor sends a quotation request through a profile, the name, contact details and message are delivered to that professional only — by email and in their private requests inbox on Tibay PH. Requests are deleted automatically after 180 days, and the professional can delete them sooner.</p>
       <h2>Shared quotation links</h2>
       <p>A professional may share a quotation through a private link. Anyone who has the link can view that quotation until the professional turns the link off or deletes the quotation. These pages are not indexed by search engines.</p>
       <h2>Service providers</h2>
-      <p>We share data only with processors that help us run Tibay: Cloudflare (hosting, database, storage and bot protection), PayPal (payments), Resend (email delivery) and, if you choose social sign-in, Google or Meta (authentication). Some of these process data outside the Philippines under appropriate safeguards.</p>
+      <p>We share data only with processors that help us run Tibay PH: Cloudflare (hosting, database, storage and bot protection), PayPal (payments), Resend (email delivery) and, if you choose social sign-in, Google or Meta (authentication). Some of these process data outside the Philippines under appropriate safeguards.</p>
       <h2>Retention</h2>
       <p>We keep account and profile data while your account is active. When you delete your account, your profile, projects, photos and quotations are removed. Payment and audit records are retained as required by tax and accounting laws.</p>
       <h2>Your rights</h2>
@@ -44,12 +44,12 @@ export default function PrivacyPage() {
       <h2>Security</h2>
       <p>We use encryption in transit, hashed passwords, access controls, two-factor authentication for administrators and audit logging. No system is perfectly secure; we will notify affected users and the NPC of a qualifying breach within the periods required by law.</p>
       <h2 id="cookies" className="scroll-mt-24">Cookies and advertising</h2>
-      <p>Tibay uses essential cookies that keep you signed in, remember your language and protect forms from abuse. These are always on.</p>
+      <p>Tibay PH uses essential cookies that keep you signed in, remember your language and protect forms from abuse. These are always on.</p>
       {pixel && (
         <>
           <p>
             With your consent only, we also use the Meta Pixel, a tool from Meta Platforms that helps us measure and improve our Facebook and Instagram advertising. If you accept, Meta sets a cookie in your browser and
-            receives the address of the public Tibay pages you visit, your IP address and browser details, and whether you created an account or sent a request to a professional. We do not send Meta your name, email
+            receives the address of the public Tibay PH pages you visit, your IP address and browser details, and whether you created an account or sent a request to a professional. We do not send Meta your name, email
             address, messages or quotations, and nothing is sent from signed-in screens such as your inbox, quotations and account settings. Meta may combine this information with your Facebook or Instagram account
             under its own privacy policy.
           </p>

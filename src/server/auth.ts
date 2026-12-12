@@ -25,7 +25,7 @@ export const getAuth = () => {
   const production = env.APP_ENV === 'production';
   const social = socialProviders();
   return betterAuth({
-    appName: 'Tibay',
+    appName: 'Tibay PH',
     baseURL: env.PUBLIC_SITE_URL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.PUBLIC_SITE_URL],
@@ -52,10 +52,10 @@ export const getAuth = () => {
       onExistingUserSignUp: async ({ user }) => {
         await sendEmail({
           to: user.email,
-          subject: 'You already have a Tibay account',
+          subject: 'You already have a Tibay PH account',
           heading: 'You already have an account',
           paragraphs: [
-            'Someone — probably you — just tried to create a Tibay account with this email address, but one already exists.',
+            'Someone — probably you — just tried to create a Tibay PH account with this email address, but one already exists.',
             'Log in instead. If you signed up with Google or Facebook, use that button. If you forgot your password, you can reset it from the login page.',
             'If this was not you, you can ignore this email: nothing was changed.',
           ],
@@ -65,7 +65,7 @@ export const getAuth = () => {
       sendResetPassword: async ({ user, url }) => {
         await sendEmail({
           to: user.email,
-          subject: 'Reset your Tibay password',
+          subject: 'Reset your Tibay PH password',
           heading: 'Reset your password',
           paragraphs: ['We received a request to reset your password. This link expires in 1 hour. If you did not ask for it, you can ignore this email.'],
           action: { label: 'Choose a new password', url },
@@ -79,8 +79,8 @@ export const getAuth = () => {
       sendVerificationEmail: async ({ user, url }) => {
         await sendEmail({
           to: user.email,
-          subject: 'Confirm your email for Tibay',
-          heading: `Welcome to Tibay, ${user.name}`,
+          subject: 'Confirm your email for Tibay PH',
+          heading: `Welcome to Tibay PH, ${user.name}`,
           paragraphs: ['Confirm your email address to activate your account and publish your profile.'],
           action: { label: 'Confirm email', url },
         });
@@ -95,7 +95,7 @@ export const getAuth = () => {
         beforeDelete: async (user) => {
           try {
             const { stopPaypalBilling } = await import('./billing');
-            await stopPaypalBilling(user.id, 'Tibay account deleted');
+            await stopPaypalBilling(user.id, 'Tibay PH account deleted');
           } catch (error) {
             console.error('[auth] PayPal cancellation failed before account deletion', error);
             throw new APIError('BAD_GATEWAY', { message: 'We could not reach PayPal to stop your Premium payments, so your account was not deleted. Please try again in a few minutes, or cancel the subscription in your PayPal account first.' });
@@ -147,7 +147,7 @@ export const getAuth = () => {
     },
     plugins: [
       admin(),
-      twoFactor({ issuer: 'Tibay' }),
+      twoFactor({ issuer: 'Tibay PH' }),
       captcha({
         provider: 'cloudflare-turnstile',
         secretKey: env.TURNSTILE_SECRET_KEY,

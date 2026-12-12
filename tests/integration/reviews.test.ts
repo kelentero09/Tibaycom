@@ -51,7 +51,7 @@ describe('reviews', () => {
     expect((await call(writeReview, { body: { username: 'pro-pro', rating: 5, body: 'Anonymous praise here.' } })).status).toBe(401);
   });
 
-  it('marks reviews from members who contacted the professional through Tibay', async () => {
+  it('marks reviews from members who contacted the professional through Tibay PH', async () => {
     const res = await call(sendInquiry, { as: 'c', body: { name: 'Carla Cruz', contact: 'c@example.com', message: 'Quotation please for a house.', turnstileToken: 'ok' }, params: { username: 'pro-pro' }, headers: { 'cf-connecting-ip': '203.0.113.9' } });
     expect(res.status).toBe(200);
     await review('c', 5);

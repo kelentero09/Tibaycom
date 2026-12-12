@@ -3,7 +3,7 @@ import { getEnv } from '@/server/db';
 import { sendEmail } from '@/server/email';
 import { ApiError, parseBody, route, verifyTurnstile } from '@/server/http';
 
-/** Public "contact Tibay" form → support inbox. */
+/** Public "contact Tibay PH" form → support inbox. */
 export const POST = route({ access: 'public', limit: { name: 'contact', max: 3, windowSeconds: 3600 } }, async ({ request, ip }) => {
   const input = await parseBody(request, contactFormSchema);
   await verifyTurnstile(input.turnstileToken, ip);

@@ -3,7 +3,7 @@
 //   1. Put the sandbox app's PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET in .dev.vars
 //   2. node scripts/paypal-sandbox-setup.mjs
 //
-// It creates a "Tibay Premium" product with a monthly and an annual plan in the
+// It creates a "Tibay PH Premium" product with a monthly and an annual plan in the
 // sandbox account, then writes PAYPAL_ENV=sandbox and the two plan ids to
 // .dev.vars. Those local values override the live ones in wrangler.jsonc, which
 // are left untouched. It only ever talks to the sandbox API.
@@ -67,13 +67,13 @@ if (read('PAYPAL_ENV') === 'sandbox' && (await usable(existing.monthly)) && (awa
   Object.assign(plans, existing);
   console.log('Sandbox plans already exist, reusing them.');
 } else {
-  const product = await call('POST', '/v1/catalogs/products', { name: 'Tibay Premium', description: 'Tibay Premium membership', type: 'SERVICE', category: 'SOFTWARE' });
+  const product = await call('POST', '/v1/catalogs/products', { name: 'Tibay PH Premium', description: 'Tibay PH Premium membership', type: 'SERVICE', category: 'SOFTWARE' });
   if (!product.ok) fail(`Could not create the product (HTTP ${product.status}): ${JSON.stringify(product.data)}`);
 
   for (const [key, unit] of [['monthly', 'MONTH'], ['annual', 'YEAR']]) {
     const plan = await call('POST', '/v1/billing/plans', {
       product_id: product.data.id,
-      name: `Tibay Premium ${key === 'monthly' ? 'Monthly' : 'Annual'}`,
+      name: `Tibay PH Premium ${key === 'monthly' ? 'Monthly' : 'Annual'}`,
       status: 'ACTIVE',
       billing_cycles: [
         {

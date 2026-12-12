@@ -1,4 +1,4 @@
-# Tibay — Website Improvement Plan
+# Tibay PH — Website Improvement Plan
 
 Audit date: 10 December 2026 · Scope: whole repository at commit `9a328ec` · Status: **first implementation round applied to the working tree (not committed, not deployed) — see "Implementation status" below**
 
@@ -109,7 +109,7 @@ P1-2 (emails without message body — changes what clients receive, so left for 
 
 ## 1. Executive summary
 
-Tibay is in better shape than most projects at this stage. Ownership checks are in every query, plan limits are race-safe, money is integer centavos, text contrast passes AA everywhere, dialogs and menus are keyboard-accessible, and heavy libraries are lazy-loaded. No remotely exploitable vulnerability was found.
+Tibay PH is in better shape than most projects at this stage. Ownership checks are in every query, plan limits are race-safe, money is integer centavos, text contrast passes AA everywhere, dialogs and menus are keyboard-accessible, and heavy libraries are lazy-loaded. No remotely exploitable vulnerability was found.
 
 The problems that matter fall into five groups.
 
@@ -187,7 +187,7 @@ Most findings trace back to ten underlying causes. Fixing the cause removes seve
 
 | # | Root cause | Symptoms it produces | Items |
 |---|---|---|---|
-| R1 | **Billing state lives in two systems and only syncs one way.** PayPal → Tibay is handled well; Tibay → PayPal (delete, revoke, ban) is not, and the subscription is created in the browser. | Charges after deletion or revoke; revoke undone by renewal; price not verified; subscription link can be re-pointed | P0-1, P0-2, P0-3, P1-6, P3-1 |
+| R1 | **Billing state lives in two systems and only syncs one way.** PayPal → Tibay PH is handled well; Tibay PH → PayPal (delete, revoke, ban) is not, and the subscription is created in the browser. | Charges after deletion or revoke; revoke undone by renewal; price not verified; subscription link can be re-pointed | P0-1, P0-2, P0-3, P1-6, P3-1 |
 | R2 | **The default environment is the unsafe one and placeholders were never replaced.** | Placeholder emails in production; live plan ids in dev; shared Worker name; `.env` baked into the bundle; deploy docs point at the wrong target | P0-4, P0-5, P1-7 |
 | R3 | **`force-dynamic` at the root plus cookies and session in shared layouts, with no cache configured.** | Every page rendered per request; no navigation feedback; high D1 and CPU use | P1-21, P1-24, P2-25, P2-27 |
 | R4 | **One two-row mobile header and fixed-width flex children that cannot shrink.** | Header overflow, hidden "Log in", sticky nav under header, squeezed names in inbox and post cards | P1-15, P1-16, P1-17 |
@@ -266,7 +266,7 @@ Each item has: the current issue, the proposed solution, the expected impact, co
 
 **P1-2 · The site emails user-written text to unverified addresses**
 - **Status:** Verified · **Complexity:** M · **Files:** `src/server/inquiries.ts:99-127`, `src/lib/validation.ts:91`, `src/app/api/inquiries/[username]/route.ts:33`, `src/server/reviews.ts:143`
-- **Issue:** A visitor's contact email and a profile's contact email are never verified, yet both receive mail containing free text. Someone can put a victim's address in an inquiry to their own profile and send up to 60 replies an hour from Tibay's domain.
+- **Issue:** A visitor's contact email and a profile's contact email are never verified, yet both receive mail containing free text. Someone can put a victim's address in an inquiry to their own profile and send up to 60 replies an hour from Tibay PH's domain.
 - **Solution:** Send reply notifications without the message body ("You have a new reply" plus the link), at most one per thread per several minutes. Use a profile's contact email as a recipient only after it is confirmed; otherwise use the account email.
 - **Impact:** Removes a phishing channel; protects sender reputation.
 - **Done when:** Notification emails contain no user-written body; an unconfirmed contact email is never a recipient; throttling is tested.

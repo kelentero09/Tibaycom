@@ -171,7 +171,7 @@ describe('shareable quotation link', () => {
 describe('error alerting', () => {
   it('notifies the owner by email and chat webhook on the first failure', async () => {
     await reportProblem('payment_checkout', 'PayPal refused to create a subscription: 503');
-    expect(outbound.emails).toEqual([{ to: ['support@tibay.test'], subject: '[Tibay] Checkout could not be started with PayPal' }]);
+    expect(outbound.emails).toEqual([{ to: ['support@tibay.test'], subject: '[Tibay PH] Checkout could not be started with PayPal' }]);
     expect(outbound.webhookCalls).toHaveLength(1);
     expect(outbound.webhookCalls[0]).toContain('PayPal refused');
   });
@@ -212,7 +212,7 @@ describe('error alerting', () => {
   it('lets an admin send a test alert, and only an admin', async () => {
     expect((await call(adminAction, { as: 'owner', body: {}, params: { action: 'alert.test' } })).status).toBe(403);
     expect((await call(adminAction, { as: 'admin', body: {}, params: { action: 'alert.test' } })).status).toBe(200);
-    expect(outbound.emails.some((e) => e.subject === '[Tibay] Test alert')).toBe(true);
+    expect(outbound.emails.some((e) => e.subject === '[Tibay PH] Test alert')).toBe(true);
     // A second test still sends (tests are exempt from the hourly throttle).
     outbound.emails.length = 0;
     await call(adminAction, { as: 'admin', body: {}, params: { action: 'alert.test' } });

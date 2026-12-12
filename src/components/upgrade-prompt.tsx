@@ -27,14 +27,14 @@ const copy = (premium: PlanLimits): Record<UpgradeReason, Copy> => ({
   quotations: { title: 'You’ve used this month’s quotations', body: `Keep quoting without waiting for next month: Premium gives you ${quotes(premium)}.` },
   cover: { title: 'Make your profile yours', body: 'A custom cover photo is the first thing clients see. It’s included with Premium.' },
   history: { title: 'Your past quotations are saved', body: 'Premium unlocks your full quotation history — open, edit and reuse any quotation you’ve made.' },
-  branding: { title: 'Put your logo on every quotation', body: 'Premium adds your logo to quotations and removes the “Made with Tibay” footer.' },
+  branding: { title: 'Put your logo on every quotation', body: 'Premium adds your logo to quotations and removes the “Made with Tibay PH” footer.' },
   posts: { title: 'You’ve posted a lot today', body: 'Free accounts can share a few community posts a day. With Premium you can post as often as you like and share every update from site.' },
   updates: { title: 'This timeline is full', body: `Premium lets you log ${premium.updatesPerProject} progress updates per project, so clients can follow the build from groundwork to turnover.` },
   generic: { title: 'Do more with Premium', body: 'More projects, more photos per project, more quotations and your own branding.' },
 });
 
 function benefits(premium: PlanLimits) {
-  return [`${premium.projects === null ? 'Unlimited' : premium.projects} projects, ${premium.photosPerProject} photos each`, `${quotes(premium).replace(/^u/, 'U')}, with your logo`, 'Quotation history and a custom cover photo', 'No “Made with Tibay” on your profile'];
+  return [`${premium.projects === null ? 'Unlimited' : premium.projects} projects, ${premium.photosPerProject} photos each`, `${quotes(premium).replace(/^u/, 'U')}, with your logo`, 'Quotation history and a custom cover photo', 'No “Made with Tibay PH” on your profile'];
 }
 
 type HostProps = { monthly: number; annual: number; premium: PlanLimits };

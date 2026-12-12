@@ -3,7 +3,7 @@ import { ContactForm } from '@/components/contact-form';
 import { Card, CardContent } from '@/components/ui/card';
 import { getEnv } from '@/server/db';
 
-export const metadata: Metadata = { title: 'Contact', description: 'Questions, feedback or a privacy request? Contact the Tibay team.', alternates: { canonical: '/contact' } };
+export const metadata: Metadata = { title: 'Contact', description: 'Questions, feedback or a privacy request? Contact the Tibay PH team.', alternates: { canonical: '/contact' } };
 
 export default function ContactPage() {
   return (

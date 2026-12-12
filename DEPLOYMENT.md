@@ -32,7 +32,7 @@ Edit `wrangler.jsonc` → `vars` (non-secret values only):
   "APP_ENV": "production",
   "PUBLIC_SITE_URL": "https://your-domain.ph",
   "SUPPORT_EMAIL": "support@your-domain.ph",
-  "EMAIL_FROM": "Tibay <no-reply@your-domain.ph>",
+  "EMAIL_FROM": "Tibay PH <no-reply@your-domain.ph>",
   "TURNSTILE_SITE_KEY": "<your real site key>",
   "PAYPAL_ENV": "sandbox",              // "sandbox" for the rehearsal (step 7), "live" at go-live (step 8)
   "PAYPAL_PLAN_MONTHLY": "P-…",         // plan ids from the SAME environment as PAYPAL_ENV
@@ -73,7 +73,7 @@ Administrator accounts cannot be linked to Google or Facebook and must sign in w
 
 ### Failure alerts
 
-Tibay notifies you when emails fail, renewal charges fail, a refund or a PayPal subscription needs manual attention, webhooks are invalid or error, the daily job fails, or an unexpected server error occurs — at most once per hour per problem. Alerts go to `ALERT_EMAIL` (a `vars` entry; defaults to `SUPPORT_EMAIL`) and, if set, to `ALERT_WEBHOOK_URL`. Configure the webhook: it is the only channel that still works when email itself is down. Use *Send test alert* on `/admin/system` after deploying.
+Tibay PH notifies you when emails fail, renewal charges fail, a refund or a PayPal subscription needs manual attention, webhooks are invalid or error, the daily job fails, or an unexpected server error occurs — at most once per hour per problem. Alerts go to `ALERT_EMAIL` (a `vars` entry; defaults to `SUPPORT_EMAIL`) and, if set, to `ALERT_WEBHOOK_URL`. Configure the webhook: it is the only channel that still works when email itself is down. Use *Send test alert* on `/admin/system` after deploying.
 
 `APP_ENV=production` matters: it turns on secure cookies and makes missing email configuration an error instead of a console log.
 
@@ -117,7 +117,7 @@ Sign in, open *Account settings*, enable two-factor authentication and store the
 Sandbox and live are separate worlds at PayPal: each has its own REST app, credentials, webhook and billing plans. Do everything below once for **sandbox** (for the rehearsal in step 7) and again for **live** at go-live (step 8). Until all three secrets and both plan ids are set, the Subscribe button stays hidden and the subscription page shows "Online payment is not available right now".
 
 1. **Create a REST app.** At [developer.paypal.com](https://developer.paypal.com) → *Apps & Credentials*, choose *Sandbox* or *Live* and create an app under the **same PayPal business account that owns the billing plans**. Copy its **Client ID** and **Secret**.
-2. **Billing plans.** Tibay needs one monthly and one annual plan, priced in **PHP**, in the same environment as the app. The two live plans already exist and are named in `wrangler.jsonc`. Sandbox plans must be created separately (in the sandbox business account) — live plan ids do not exist in the sandbox. Put the matching ids in `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` and set `PAYPAL_ENV` to `sandbox` or `live` accordingly.
+2. **Billing plans.** Tibay PH needs one monthly and one annual plan, priced in **PHP**, in the same environment as the app. The two live plans already exist and are named in `wrangler.jsonc`. Sandbox plans must be created separately (in the sandbox business account) — live plan ids do not exist in the sandbox. Put the matching ids in `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL` and set `PAYPAL_ENV` to `sandbox` or `live` accordingly.
 3. **Add a webhook** on that same app with the URL `https://your-domain.ph/api/webhooks/paypal`, subscribed to these events:
    - `PAYMENT.SALE.COMPLETED`, `PAYMENT.SALE.REFUNDED`, `PAYMENT.SALE.REVERSED`
    - `BILLING.SUBSCRIPTION.ACTIVATED`, `BILLING.SUBSCRIPTION.RE-ACTIVATED`, `BILLING.SUBSCRIPTION.UPDATED`, `BILLING.SUBSCRIPTION.CANCELLED`, `BILLING.SUBSCRIPTION.SUSPENDED`, `BILLING.SUBSCRIPTION.EXPIRED`, `BILLING.SUBSCRIPTION.PAYMENT.FAILED`
@@ -143,7 +143,7 @@ With a **sandbox** app's secrets, sandbox plan ids and `PAYPAL_ENV=sandbox` depl
 2. Confirm the account becomes Premium, the page shows the next payment date, and the payment appears in `/admin/transactions` with fee and net amounts.
 3. `/admin/audit` must show `payment.paid` and **no** `webhook.signature_invalid`.
 4. **Open item to verify here** (not yet confirmed against real PayPal): that subscriptions created through the Subscribe button are readable with the REST app's credentials — which requires the plans and the app to be in the same PayPal account — and that the client id used by the Subscribe button (`PAYPAL_CLIENT_ID`) is that same REST app's client id. If the server cannot read the subscription, activation ends with "could not reach PayPal" or stays pending and `[billing] PayPal lookup failed` appears in the Worker logs.
-5. Cancel from the *Subscription* page. The subscription must show as cancelled in the sandbox PayPal account, and the Tibay account must keep Premium until the end of the paid period.
+5. Cancel from the *Subscription* page. The subscription must show as cancelled in the sandbox PayPal account, and the Tibay PH account must keep Premium until the end of the paid period.
 6. Subscribe again with another test account, then refund that payment from the PayPal dashboard. Confirm Premium is revoked, the PayPal subscription is cancelled, and the refund appears in the admin overview.
 7. `/admin/system` should show every check as OK, including a recent *PayPal webhook* event, a recent *Daily maintenance* run after the first night, and *Problems and alerts* should read "All clear".
 
@@ -198,7 +198,7 @@ Rough capacity on free tiers: Premium projects are unlimited, with up to 10 phot
 - **Logs:** Workers → `tibay` → Logs (observability is enabled in `wrangler.jsonc`). Search for `[api]`, `[billing]`, `[webhook]`, `[email]`, `[maintenance]`.
 - **Changing limits:** `/admin/settings` — no deploy needed.
 - **Changing prices:** `/admin/settings` changes only the price **shown** on the site. The amount actually charged is set on the PayPal plan, so change it there too (or create new plans and update `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`).
-- **Refunds:** issue in the PayPal dashboard; Tibay updates itself from the webhook. A full refund of the current period removes Premium and cancels the PayPal subscription.
+- **Refunds:** issue in the PayPal dashboard; Tibay PH updates itself from the webhook. A full refund of the current period removes Premium and cancels the PayPal subscription.
 - **Cancellations:** members cancel from *Subscription* or from their PayPal account; either way Premium lasts until the end of the paid period and cannot be resumed (they subscribe again afterwards).
 - **Manual / offline payment:** `/admin/users` → *Grant 30 days / 1 year Premium* (recorded in the audit log, counted as ₱0 in MRR).
 - **Rotating secrets:** `wrangler secret put <NAME>` again. Rotating `BETTER_AUTH_SECRET` signs everyone out and invalidates existing 2FA enrolments.

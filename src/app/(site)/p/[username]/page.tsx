@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const roles = professions.map(professionLabel).join(', ');
   const place = [profile.city, profile.province].filter(Boolean).join(', ');
   const title = `${profile.businessName} — ${roles || 'Construction professional'}${place ? ` in ${place}` : ''}`;
-  const description = (profile.bio || `View projects and request a quotation from ${profile.businessName} on Tibay.`).slice(0, 160);
+  const description = (profile.bio || `View projects and request a quotation from ${profile.businessName} on Tibay PH.`).slice(0, 160);
   const image = imageUrl(profile.coverKey ?? profile.logoKey ?? profile.avatarKey);
   const hidden = profile.status !== 'active' || !profile.isPublished;
   return {
@@ -293,7 +293,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             <EyeOff className="mr-1.5 inline size-4" aria-hidden /> Your page is hidden. Turn on “Show my profile publicly” in Edit profile to appear in the directory.
           </Alert>
         )}
-        {profile.status === 'suspended' && <Alert variant="destructive">This profile has been suspended by Tibay and is not visible to the public.</Alert>}
+        {profile.status === 'suspended' && <Alert variant="destructive">This profile has been suspended by Tibay PH and is not visible to the public.</Alert>}
 
         {stats.length > 0 && professional && (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -506,7 +506,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <p className="border-t pt-6 text-center text-sm text-muted-foreground">
             Made with{' '}
             <Link href="/" className="font-medium text-foreground underline-offset-4 hover:underline">
-              Tibay
+              Tibay PH
             </Link>{' '}
             — create your own free builder page.
           </p>

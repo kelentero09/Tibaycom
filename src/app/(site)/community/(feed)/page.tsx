@@ -28,7 +28,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const query = await parse(searchParams);
   const what = query.kind ? POST_KIND_LABELS[query.kind] : 'Community';
   return {
-    title: `${what}${query.province ? ` in ${query.province}` : ''} — Tibay community`,
+    title: `${what}${query.province ? ` in ${query.province}` : ''} — Tibay PH community`,
     description: 'Updates, finished projects, hiring posts and job seekers from builders, contractors and workers across the Philippines.',
     alternates: { canonical: '/community' },
     robots: query.before || query.kind || query.province ? { index: false, follow: true } : undefined,

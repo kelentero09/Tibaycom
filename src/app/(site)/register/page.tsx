@@ -9,7 +9,7 @@ import { AuthCard } from '../auth-card';
 
 export const metadata: Metadata = {
   title: 'Create your free profile',
-  description: 'Join Tibay for free: publish your construction portfolio and send professional quotations.',
+  description: 'Join Tibay PH for free: publish your construction portfolio and send professional quotations.',
   alternates: { canonical: '/register' },
 };
 

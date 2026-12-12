@@ -1,6 +1,6 @@
 # Architecture
 
-Tibay is a **modular monolith**: one Next.js application, deployed as one Cloudflare Worker, with one D1 database and one R2 bucket. There are no queues, no KV, no Durable Objects and no separate services.
+Tibay PH is a **modular monolith**: one Next.js application, deployed as one Cloudflare Worker, with one D1 database and one R2 bucket. There are no queues, no KV, no Durable Objects and no separate services.
 
 ## Stack (as implemented)
 
@@ -105,13 +105,13 @@ A visitor's quotation request is inserted into `inquiries` first and emailed sec
 - Stored in D1 with line items as JSON. Totals are recomputed on the server on every save; client totals are ignored.
 - Money is integer centavos; quantities allow three decimals; percentages are basis points. Order of operations: subtotal → discount (capped at subtotal) → tax on the discounted amount.
 - The monthly quotation limit (2 on Free, unlimited on Premium — `null` in the plan config) is enforced on **creating** a quotation (including duplicates), counted per calendar month in Philippine time. Because PDFs are generated in the browser, the saved quotation is the unit the server can control. Deleting does not refund quota.
-- Custom branding: the server only sends the logo URL to Premium accounts, and adds the "Made with Tibay" footer flag for Free accounts.
+- Custom branding: the server only sends the logo URL to Premium accounts, and adds the "Made with Tibay PH" footer flag for Free accounts.
 - **Sharing**: the owner can create a read-only client link `/q/<token>` (32 random bytes, stored in `quotations.share_token`). The page lives outside the site layout, is `noindex`, sends no referrer, and renders the same `QuotationDocumentView` component as the owner's preview. Turning the link off nulls the token; turning it on again issues a new one. The PDF can also be sent through the device share sheet (Web Share API with a file), falling back to a download.
 
 ### Billing (PayPal Subscriptions)
-Tibay sells **auto-renewing subscriptions** through PayPal: two billing plans (monthly and annual) created in the PayPal business account and named by `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`. PayPal charges the member every period until they cancel. The Subscribe button is hidden (a notice is shown instead) until the three PayPal secrets and both plan ids are present (`getPaypalConfig()` in `src/server/paypal.ts`).
+Tibay PH sells **auto-renewing subscriptions** through PayPal: two billing plans (monthly and annual) created in the PayPal business account and named by `PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`. PayPal charges the member every period until they cancel. The Subscribe button is hidden (a notice is shown instead) until the three PayPal secrets and both plan ids are present (`getPaypalConfig()` in `src/server/paypal.ts`).
 
-1. The subscription page renders PayPal's JS SDK **Subscribe button** for the selected plan (`src/components/account/paypal-subscribe.tsx`), creating the subscription with `plan_id` and `custom_id` = the Tibay user id.
+1. The subscription page renders PayPal's JS SDK **Subscribe button** for the selected plan (`src/components/account/paypal-subscribe.tsx`), creating the subscription with `plan_id` and `custom_id` = the Tibay PH user id.
 2. The member approves in PayPal's window. Approval by itself grants nothing.
 3. The browser posts the subscription id to `POST /api/billing/paypal/activate` (retrying for a few seconds while PayPal registers the first charge). The server **fetches the subscription from PayPal's API** and calls `syncPaypalSubscription()`, which grants Premium only if the status is `ACTIVE`, the plan id is one of ours, PayPal shows a payment, its currency is PHP, and `custom_id` equals the signed-in user.
 4. In parallel, PayPal calls `POST /api/webhooks/paypal`. The delivery is verified through PayPal's verify-webhook-signature API (with `PAYPAL_WEBHOOK_ID`), deduplicated in `webhook_events`, and the subscription is **always re-fetched** — the body is only a notification. Events handled:

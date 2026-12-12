@@ -6,12 +6,12 @@ import { getT } from '@/server/locale';
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description: 'Tibay is free to start. Premium adds more projects, unlimited branded quotations and a custom cover photo.',
+  description: 'Tibay PH is free to start. Premium adds more projects, unlimited branded quotations and a custom cover photo.',
   alternates: { canonical: '/pricing' },
 };
 
 const faqs = [
-  { q: 'How do I pay?', a: 'Securely through PayPal, using your PayPal balance or a debit/credit card. Premium renews automatically each month or year, and you can cancel any time from your subscription page. Tibay never sees or stores your card details.' },
+  { q: 'How do I pay?', a: 'Securely through PayPal, using your PayPal balance or a debit/credit card. Premium renews automatically each month or year, and you can cancel any time from your subscription page. Tibay PH never sees or stores your card details.' },
   { q: 'Will I be charged automatically?', a: 'Yes. Premium is a PayPal subscription: PayPal charges you every month or every year, depending on the plan you choose, until you cancel. You can cancel any time from your subscription page or your PayPal account.' },
   { q: 'What happens if I cancel?', a: 'You keep Premium until the end of the period you already paid for, then your account returns to the Free plan. Nothing is deleted — projects and photos beyond the Free limits are simply hidden until you upgrade again.' },
   { q: 'Can I get a refund?', a: 'Contact us within 7 days of payment if something went wrong and we will make it right.' },

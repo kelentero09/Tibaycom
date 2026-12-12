@@ -1,6 +1,6 @@
 # Security
 
-How Tibay protects accounts, payments and data — and what is deliberately left to the operator. Each control names where it lives so it can be audited.
+How Tibay PH protects accounts, payments and data — and what is deliberately left to the operator. Each control names where it lives so it can be audited.
 
 ## Reporting a vulnerability
 Email the address configured as `SUPPORT_EMAIL` with details and reproduction steps. Please do not open a public issue for security problems.
@@ -37,11 +37,11 @@ Email the address configured as `SUPPORT_EMAIL` with details and reproduction st
 
 ## Payments (`src/server/paypal.ts`, `src/server/billing.ts`, `src/app/api/billing/paypal/activate/route.ts`, `src/app/api/webhooks/paypal/route.ts`)
 
-- Payment details are entered in **PayPal's own window** (the JS SDK Subscribe button). Tibay never receives or stores card or account details (keeps the app out of PCI scope beyond SAQ-A).
+- Payment details are entered in **PayPal's own window** (the JS SDK Subscribe button). Tibay PH never receives or stores card or account details (keeps the app out of PCI scope beyond SAQ-A).
 - **The price is checked on the server.** The amount is fixed on the PayPal billing plan, and the server accepts a subscription only if its plan id is one of ours (`PAYPAL_PLAN_MONTHLY` / `PAYPAL_PLAN_ANNUAL`). Because the subscription is created by PayPal's button in the buyer's browser, the first time a subscription is seen the server also reads the plan's price from PayPal and refuses (and alerts on) any payment below it (`amount_mismatch`).
 - **One live subscription per account.** If an account that already has an active PayPal subscription pays for a second one, the existing link is kept, the second is cancelled at PayPal automatically and the owner is alerted to refund it.
 - **Ending Premium ends the charges.** Deleting an account, an admin revoking Premium and banning a member all cancel the PayPal subscription first. Deletion and revoke are refused if PayPal cannot be reached; a ban goes ahead and alerts the owner to cancel by hand.
-- **Approval in the browser grants nothing.** After approval the browser posts only the subscription id to `POST /api/billing/paypal/activate` (signed-in users only, id format checked, rate limited). The id is a pointer: the server fetches the subscription from PayPal's API with its own credentials and grants Premium only if all of these hold — status `ACTIVE`, plan id is ours, PayPal shows a completed payment, currency is PHP, and `custom_id` (set to the Tibay user id when the button created the subscription) equals the signed-in user. One user cannot claim another user's subscription.
+- **Approval in the browser grants nothing.** After approval the browser posts only the subscription id to `POST /api/billing/paypal/activate` (signed-in users only, id format checked, rate limited). The id is a pointer: the server fetches the subscription from PayPal's API with its own credentials and grants Premium only if all of these hold — status `ACTIVE`, plan id is ours, PayPal shows a completed payment, currency is PHP, and `custom_id` (set to the Tibay PH user id when the button created the subscription) equals the signed-in user. One user cannot claim another user's subscription.
 - **Webhook authenticity**: each delivery's `Paypal-Transmission-*` / `Paypal-Auth-Algo` / `Paypal-Cert-Url` headers and raw body are sent to PayPal's **verify-webhook-signature API** together with our `PAYPAL_WEBHOOK_ID`; only `verification_status = SUCCESS` is accepted. The body is embedded byte-for-byte, so a tampered body fails. Because the check is bound to our webhook id and environment (`PAYPAL_ENV`), a sandbox event or one meant for another app does not pass on this deployment. Invalid deliveries get 401 and are audited; if PayPal cannot be reached to verify, the endpoint answers 503 so PayPal retries rather than the event being lost.
 - **Replay protection**: processed event ids are stored in `webhook_events`; a repeated id is acknowledged and ignored. Each refund is additionally claimed by its own PayPal refund id before its amount is added, so one partial refund delivered twice (even at the same moment) is counted once.
 - **Unsigned traffic costs nothing**: a request without PayPal's signature headers is refused before the body is read or the database is touched.

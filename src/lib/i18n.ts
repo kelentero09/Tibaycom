@@ -21,7 +21,7 @@ const en = {
     rights: 'All rights reserved.',
   },
   consent: {
-    message: 'May Tibay use the Meta Pixel to measure its Facebook and Instagram ads? It stays off unless you accept.',
+    message: 'May Tibay PH use the Meta Pixel to measure its Facebook and Instagram ads? It stays off unless you accept.',
     accept: 'Accept',
     decline: 'No thanks',
     privacy: 'Privacy Policy',
@@ -29,7 +29,7 @@ const en = {
   home: {
     badge: 'Made for Filipino builders',
     title: 'The online home of Filipino builders.',
-    subtitle: 'Tibay gives contractors, architects, engineers and skilled workers a professional profile, a project portfolio and a quotation maker — free to start.',
+    subtitle: 'Tibay PH gives contractors, architects, engineers and skilled workers a professional profile, a project portfolio and a quotation maker — free to start.',
     ctaPrimary: 'Create your free profile',
     ctaSecondary: 'Find a professional',
     trust: ['Free forever plan', 'No credit card needed', 'Ready in 2 minutes'],
@@ -109,7 +109,7 @@ const fil: Dictionary = {
     rights: 'Lahat ng karapatan ay nakalaan.',
   },
   consent: {
-    message: 'Puwede bang gamitin ng Tibay ang Meta Pixel para masukat ang mga ad nito sa Facebook at Instagram? Naka-off ito hangga’t hindi ka pumapayag.',
+    message: 'Puwede bang gamitin ng Tibay PH ang Meta Pixel para masukat ang mga ad nito sa Facebook at Instagram? Naka-off ito hangga’t hindi ka pumapayag.',
     accept: 'Payag ako',
     decline: 'Huwag na lang',
     privacy: 'Privacy Policy',
@@ -117,7 +117,7 @@ const fil: Dictionary = {
   home: {
     badge: 'Gawa para sa mga Pilipinong builder',
     title: 'Ang online na tahanan ng mga Pilipinong builder.',
-    subtitle: 'Sa Tibay, may sarili kang professional profile, portfolio ng mga project at gawaan ng quotation — libre magsimula.',
+    subtitle: 'Sa Tibay PH, may sarili kang professional profile, portfolio ng mga project at gawaan ng quotation — libre magsimula.',
     ctaPrimary: 'Gumawa ng libreng profile',
     ctaSecondary: 'Maghanap ng gagawa',
     trust: ['May libreng plan habambuhay', 'Walang credit card na kailangan', 'Tapos sa loob ng 2 minuto'],

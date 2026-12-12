@@ -41,7 +41,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       ) : (
         <Card>
           <CardContent className="text-sm leading-relaxed text-muted-foreground">
-            You sign in with {socialNames.join(' / ') || 'a social account'}, so there is no Tibay password to manage. Your account is protected by that provider’s security, including its two-step verification.
+            You sign in with {socialNames.join(' / ') || 'a social account'}, so there is no Tibay PH password to manage. Your account is protected by that provider’s security, including its two-step verification.
           </CardContent>
         </Card>
       )}

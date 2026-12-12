@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { HardHat } from 'lucide-react';
 import { getSession, isAdmin } from '@/server/auth';
 import { countUnreadNotifications } from '@/server/community';
 import { getLocale, getT } from '@/server/locale';
@@ -13,11 +12,18 @@ import { UserMenu } from './user-menu';
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={`group inline-flex items-center gap-2 ${className ?? ''}`} aria-label="Tibay home">
-      <span className="flex size-8 items-center justify-center rounded-sm bg-brand text-brand-foreground shadow-[inset_0_-2px_0_rgb(0_0_0/0.18)] transition-transform duration-200 group-hover:-rotate-6">
-        <HardHat className="size-5" strokeWidth={2.25} aria-hidden />
+    <Link href="/" className={`group inline-flex items-center gap-2 ${className ?? ''}`} aria-label="Tibay PH home">
+      {/* The Tibay PH mark: a roof over a "T" with a yellow post. Same drawing as src/app/icon.svg. */}
+      <svg viewBox="0 0 32 32" className="size-8 shrink-0 transition-transform duration-200 group-hover:-rotate-6" aria-hidden>
+        <rect width="32" height="32" rx="4" fill="#1e1e20" />
+        <path d="M5.2 15.6 16 6.6l10.8 9" fill="none" stroke="#ffc21a" strokeWidth="2.5" />
+        <path d="M10.4 16.5h11.2v2.7h-4v7.5h-3.2v-7.5h-4z" fill="#fff" />
+        <rect x="19.5" y="21.6" width="2.6" height="5.1" fill="#ffc21a" />
+      </svg>
+      <span className="inline-flex items-center gap-1.5 font-display text-2xl font-bold uppercase leading-none tracking-wide">
+        Tibay
+        <span className="rounded-sm bg-brand px-1 py-0.5 text-xl leading-none text-brand-foreground">PH</span>
       </span>
-      <span className="font-display text-2xl font-bold uppercase leading-none tracking-wide">Tibay</span>
     </Link>
   );
 }
@@ -119,7 +125,7 @@ export async function SiteFooter() {
         </nav>
       </div>
       <div className="container-page relative border-t border-white/15 py-5 text-xs text-white/60">
-        © {new Date().getFullYear()} Tibay. {t.footer.rights}
+        © {new Date().getFullYear()} Tibay PH. {t.footer.rights}
       </div>
     </footer>
   );

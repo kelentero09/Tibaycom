@@ -1,4 +1,4 @@
-# Tibay
+# Tibay PH
 
 A lightweight, mobile-first SaaS for the Philippine construction industry. Contractors, architects, engineers and skilled workers get a public profile with a project portfolio, a quotation maker with PDF export, and a place in a searchable directory. Clients browse and contact professionals without registering.
 

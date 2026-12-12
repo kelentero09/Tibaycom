@@ -134,7 +134,7 @@ export const profiles = sqliteTable(
     avatarKey: text('avatar_key'),
     logoKey: text('logo_key'),
     coverKey: text('cover_key'),
-    /** What the member is on Tibay for; drives the directory, badges and which sections show. */
+    /** What the member is on Tibay PH for; drives the directory, badges and which sections show. */
     intent: text('intent', { enum: PROFILE_INTENTS }).notNull().default('seeking_clients'),
     /** Owner-controlled visibility in the directory. */
     isPublished: bool('is_published').notNull().default(true),

@@ -11,7 +11,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <main style={{ maxWidth: 420, padding: 24, textAlign: 'center' }}>
           <h1 style={{ fontSize: 22, margin: '0 0 8px' }}>Something went wrong</h1>
           <p style={{ margin: '0 0 20px', lineHeight: 1.5 }}>
-            Tibay could not load this page. Please try again.{error.digest ? ` Reference: ${error.digest}` : ''}
+            Tibay PH could not load this page. Please try again.{error.digest ? ` Reference: ${error.digest}` : ''}
           </p>
           <button type="button" onClick={reset} style={{ padding: '10px 18px', fontSize: 16, fontWeight: 600, border: 0, borderRadius: 4, background: '#ffc21a', color: '#1a1f26', cursor: 'pointer' }}>
             Try again

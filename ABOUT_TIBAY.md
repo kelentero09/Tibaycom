@@ -1,6 +1,6 @@
-# Tibay
+# Tibay PH
 
-**Tibay** is an online home for the Philippine construction industry. It helps contractors, architects, engineers and skilled workers show their work and get found, and it helps clients find someone they can trust for their project.
+**Tibay PH** is an online home for the Philippine construction industry. It helps contractors, architects, engineers and skilled workers show their work and get found, and it helps clients find someone they can trust for their project.
 
 *"Tibay" means strength and durability in Filipino.*
 
@@ -9,7 +9,7 @@
 - **Professionals and tradespeople:** contractors, architects, engineers, electricians, plumbers, carpenters and other skilled workers who want more clients or work.
 - **Clients and homeowners:** anyone planning to build, renovate or repair who needs to find the right person.
 
-## What you can do on Tibay
+## What you can do on Tibay PH
 
 ### For professionals
 
@@ -46,11 +46,11 @@
 | Your own branding on quotations | No | Yes |
 | Quotation history | No | Yes |
 | Custom cover photo | No | Yes |
-| Tibay branding removed | No | Yes |
+| Tibay PH branding removed | No | Yes |
 
 Premium is paid through PayPal and can be cancelled at any time.
 
-## Why Tibay
+## Why Tibay PH
 
 - **Free to start:** a professional page and a directory listing cost nothing.
 - **Simple:** no technical skills are needed to set up a page or send a quotation.

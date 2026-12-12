@@ -35,7 +35,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
       ) : entitlements.plan === 'free' && remaining === 1 ? (
         <UpgradeBanner tone="neutral" title="1 quotation left this month." body="Premium gives you unlimited quotations." />
       ) : !entitlements.limits.customQuotationBranding ? (
-        <UpgradeBanner tone="neutral" title="Want your logo on this quotation?" body="Premium adds your logo and removes the “Made with Tibay” footer." />
+        <UpgradeBanner tone="neutral" title="Want your logo on this quotation?" body="Premium adds your logo and removes the “Made with Tibay PH” footer." />
       ) : null}
 
       <QuotationDocumentView document={document} branding={branding} />

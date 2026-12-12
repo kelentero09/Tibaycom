@@ -57,7 +57,7 @@ const handlers: Handlers = {
     // A banned member must not keep being charged. The ban itself never waits on PayPal.
     let paypalCancelled: string | null = null;
     try {
-      paypalCancelled = await stopPaypalBilling(userId, 'Account closed by Tibay');
+      paypalCancelled = await stopPaypalBilling(userId, 'Account closed by Tibay PH');
     } catch (error) {
       await reportProblem('payment_duplicate', `User ${userId} was banned but their PayPal subscription could not be cancelled (${String(error).slice(0, 200)}). Cancel it in the PayPal dashboard or they will be charged again.`);
     }
@@ -137,7 +137,7 @@ const handlers: Handlers = {
     // would switch Premium back on.
     let paypalCancelled: string | null;
     try {
-      paypalCancelled = await stopPaypalBilling(userId, 'Premium removed by Tibay');
+      paypalCancelled = await stopPaypalBilling(userId, 'Premium removed by Tibay PH');
     } catch (error) {
       console.error('[admin] PayPal cancellation failed', error);
       throw new ApiError(502, 'PayPal could not be reached to stop this member’s payments, so nothing was changed. Try again, or cancel the subscription in the PayPal dashboard first.');

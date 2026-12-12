@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/misc';
 import { requireAdmin } from '@/server/auth';
 import { getDb, schema } from '@/server/db';
 
-export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Tibay Admin' }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Tibay PH Admin' }, robots: { index: false, follow: false } };
 
 /** Every /admin page renders inside this layout, which enforces admin role + 2FA on the server. Pages re-check too. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

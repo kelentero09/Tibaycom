@@ -57,7 +57,7 @@ export type ReviewItem = {
 /** "Maria Lourdes Santos" → "Maria S." — members without a public profile are not fully named. */
 export function shortName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'Tibay member';
+  if (!parts.length) return 'Tibay PH member';
   return parts.length === 1 ? parts[0]! : `${parts[0]} ${parts.at(-1)![0]!.toUpperCase()}.`;
 }
 
@@ -141,7 +141,7 @@ export async function upsertReview(username: string, authorUserId: string, input
   if (!existing)
     await sendEmail({
       to: target.contactEmail || target.accountEmail,
-      subject: `New ${input.rating}-star review on Tibay`,
+      subject: `New ${input.rating}-star review on Tibay PH`,
       heading: 'You have a new review',
       paragraphs: [`Someone rated ${target.businessName} ${input.rating} out of 5:`, input.body, 'You can reply publicly from your page.'],
       action: { label: 'See the review', url: `${getEnv().PUBLIC_SITE_URL}/p/${username.toLowerCase()}#reviews` },

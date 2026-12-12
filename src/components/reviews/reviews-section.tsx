@@ -97,8 +97,8 @@ export function ReviewsSection({ username, businessName, summary, reviews, viewe
                       <p className="flex flex-wrap items-center gap-2 text-sm">
                         {name}
                         {r.verified && (
-                          <Badge variant="success" title="Sent this professional a quotation request through Tibay">
-                            <BadgeCheck className="size-3" aria-hidden /> Contacted via Tibay
+                          <Badge variant="success" title="Sent this professional a quotation request through Tibay PH">
+                            <BadgeCheck className="size-3" aria-hidden /> Contacted via Tibay PH
                           </Badge>
                         )}
                         {r.authorUserId === viewer.userId && <Badge variant="outline">Your review</Badge>}

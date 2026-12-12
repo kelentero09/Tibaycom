@@ -20,7 +20,7 @@ const rows: { label: string; value: (limits: PlanLimits) => string | boolean }[]
   { label: 'Your logo & branding on quotations', value: (l) => l.customQuotationBranding },
   { label: 'Quotation history', value: (l) => l.quotationHistory },
   { label: 'Custom cover photo', value: (l) => l.customCoverPhoto },
-  { label: 'Remove “Made with Tibay”', value: (l) => l.removePlatformBranding },
+  { label: 'Remove “Made with Tibay PH”', value: (l) => l.removePlatformBranding },
 ];
 
 function Cell({ value }: { value: string | boolean }) {

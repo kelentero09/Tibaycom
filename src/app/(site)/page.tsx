@@ -114,7 +114,7 @@ export default async function HomePage() {
                 <h2 id="community-heading" className="text-3xl font-semibold uppercase sm:text-4xl">
                   Latest from the community
                 </h2>
-                <p className="text-muted-foreground">Site updates, finished projects, crews hiring and people looking for work — happening now on Tibay.</p>
+                <p className="text-muted-foreground">Site updates, finished projects, crews hiring and people looking for work — happening now on Tibay PH.</p>
               </div>
               <Link href="/community" className="shrink-0 text-sm font-medium text-accent underline-offset-4 hover:underline">
                 See all posts →

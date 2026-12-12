@@ -34,10 +34,10 @@ export const POST = route<'public', { username: string }>({ access: 'public', li
     subject: `New quotation request from ${input.name}`,
     heading: 'You have a new quotation request',
     paragraphs: [
-      `${input.name} sent a request through your Tibay profile.`,
+      `${input.name} sent a request through your Tibay PH profile.`,
       `Contact: ${input.contact}`,
       `Message:\n${input.message}`,
-      'Reply from your Tibay inbox — they will see your answer on their conversation page — or contact them directly using the details above.',
+      'Reply from your Tibay PH inbox — they will see your answer on their conversation page — or contact them directly using the details above.',
     ],
     action: { label: 'Open my inbox', url: `${getEnv().PUBLIC_SITE_URL}/inbox` },
   });

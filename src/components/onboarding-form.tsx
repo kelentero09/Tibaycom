@@ -32,7 +32,7 @@ export function OnboardingForm({ defaultName, siteHost }: { defaultName: string;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!intent) return setError('Choose what brings you to Tibay.');
+    if (!intent) return setError('Choose what brings you to Tibay PH.');
     setLoading(true);
     setError(null);
     try {

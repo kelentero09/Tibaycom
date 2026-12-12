@@ -51,7 +51,7 @@ const phPhone = z
   .max(20)
   .refine((v) => v === '' || /^(\+63|0)[0-9 ()-]{9,14}$/.test(v), 'Enter a valid Philippine phone number');
 
-const intent = z.enum(INTENTS, 'Choose what you are on Tibay for');
+const intent = z.enum(INTENTS, 'Choose what you are on Tibay PH for');
 
 /** Homeowners looking for a contractor do not need a profession; everyone else needs at least one. */
 const professionRequired = (v: { intent: string; professions: string[] }) => v.intent === 'seeking_contractor' || v.professions.length > 0;

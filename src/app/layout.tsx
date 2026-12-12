@@ -11,9 +11,9 @@ const siteUrl = process.env.PUBLIC_SITE_URL || 'http://localhost:3000';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: 'Tibay — Find trusted Filipino builders', template: '%s · Tibay' },
-  description: 'Tibay helps Filipino contractors, architects, engineers and skilled workers showcase projects, send professional quotations and get found by clients.',
-  openGraph: { type: 'website', siteName: 'Tibay', locale: 'en_PH' },
+  title: { default: 'Tibay PH — Find trusted Filipino builders', template: '%s · Tibay PH' },
+  description: 'Tibay PH helps Filipino contractors, architects, engineers and skilled workers showcase projects, send professional quotations and get found by clients.',
+  openGraph: { type: 'website', siteName: 'Tibay PH', locale: 'en_PH' },
   twitter: { card: 'summary_large_image' },
 };
 

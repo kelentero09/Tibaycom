@@ -35,7 +35,7 @@ export default async function SubscriptionPage({ searchParams }: Props) {
 
   return (
     <div className="container-page grid max-w-3xl gap-6 py-8">
-      <PageHeader title="Subscription" description="Manage your Tibay plan and payments." />
+      <PageHeader title="Subscription" description="Manage your Tibay PH plan and payments." />
       {params.reason === 'history' && <Alert variant="warning">Quotation history is a Premium feature. Upgrade to open quotations from previous months.</Alert>}
 
       <Card>

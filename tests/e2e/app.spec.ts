@@ -101,7 +101,7 @@ test.describe('public site', () => {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Tibay home' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Tibay PH home' }).first()).toBeVisible();
       await expect(page.getByRole('link', { name: 'Browse directory' })).toBeVisible();
     }
   });

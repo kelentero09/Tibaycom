@@ -106,7 +106,7 @@ export async function replyAsPro(profileId: string, inquiryId: string, body: str
       to,
       subject: `${row.businessName} replied to your quotation request`,
       heading: `${row.businessName} replied`,
-      paragraphs: [`Hi ${row.inquiry.name},`, `${row.businessName} replied to your request on Tibay:`, body, 'Open the conversation to reply. Keep this link private — anyone with it can read and reply.'],
+      paragraphs: [`Hi ${row.inquiry.name},`, `${row.businessName} replied to your request on Tibay PH:`, body, 'Open the conversation to reply. Keep this link private — anyone with it can read and reply.'],
       action: { label: 'View and reply', url: threadUrl(token) },
     });
   return { message, emailed, threadUrl: threadUrl(token) };
@@ -116,7 +116,7 @@ export async function replyAsPro(profileId: string, inquiryId: string, body: str
 export async function replyAsClient(token: string, body: string) {
   const thread = await getThreadByToken(token);
   if (!thread) throw new ApiError(404, 'Conversation not found.');
-  if (!thread.profileActive) throw new ApiError(410, 'This professional is no longer accepting messages on Tibay.', 'closed');
+  if (!thread.profileActive) throw new ApiError(410, 'This professional is no longer accepting messages on Tibay PH.', 'closed');
   const message = await appendMessage(thread.inquiry.id, 'client', body);
   await markClientRead(thread.inquiry.id);
   const owner = await getDb()
@@ -130,7 +130,7 @@ export async function replyAsClient(token: string, body: string) {
       to: owner.contactEmail || owner.accountEmail,
       subject: `New reply from ${thread.inquiry.name}`,
       heading: `${thread.inquiry.name} replied`,
-      paragraphs: [`${thread.inquiry.name} replied to your conversation on Tibay:`, body],
+      paragraphs: [`${thread.inquiry.name} replied to your conversation on Tibay PH:`, body],
       action: { label: 'Open my inbox', url: `${getEnv().PUBLIC_SITE_URL}/inbox` },
     });
   return message;

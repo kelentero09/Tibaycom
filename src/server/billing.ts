@@ -151,10 +151,10 @@ export async function syncPaypalSubscription(remote: PaypalSubscription, source:
     await audit({ actorId: userId, actorType: 'system', action: 'subscription.activated', targetType: 'paypal_subscription', targetId: remote.id, metadata: { interval, amount, source } });
     await sendEmail({
       to: account.email,
-      subject: 'Your Tibay Premium is active',
+      subject: 'Your Tibay PH Premium is active',
       heading: 'Payment received — thank you!',
       paragraphs: [
-        `We received your payment of ${formatPHP(amount)} for Tibay Premium.`,
+        `We received your payment of ${formatPHP(amount)} for Tibay PH Premium.`,
         `PayPal will charge ${formatPHP(amount)} every ${INTERVAL_LABEL[interval]} until you cancel. Your next payment is on ${formatDate(new Date(periodEnd - PAYPAL_GRACE_MS))}. You can cancel any time from your subscription page.`,
       ],
       action: { label: 'View subscription', url: `${getEnv().PUBLIC_SITE_URL}/account/subscription` },
@@ -290,7 +290,7 @@ export async function setCancelAtPeriodEnd(userId: string, cancel: boolean, ip: 
   if (paypalId) {
     if (!cancel) return; // still renewing: nothing to resume
     try {
-      await cancelPaypalSubscription(paypalId, 'Cancelled by the member on Tibay');
+      await cancelPaypalSubscription(paypalId, 'Cancelled by the member on Tibay PH');
     } catch (error) {
       console.error('[billing] PayPal cancellation failed', error);
       throw new ApiError(502, 'We could not reach PayPal to cancel your subscription. Please try again, or cancel it from your PayPal account.');
@@ -304,7 +304,7 @@ export async function setCancelAtPeriodEnd(userId: string, cancel: boolean, ip: 
 }
 
 /**
- * Stops PayPal from charging an account again and unlinks the subscription. Used whenever Tibay itself ends someone's
+ * Stops PayPal from charging an account again and unlinks the subscription. Used whenever Tibay PH itself ends someone's
  * Premium or their account (deletion, admin revoke, ban): without it PayPal keeps billing for something we took away.
  * Throws when PayPal cannot be reached — the caller decides whether that blocks the action.
  * Returns the PayPal subscription id that was cancelled, or null when there was nothing to cancel.
@@ -360,7 +360,7 @@ export async function runSubscriptionMaintenance(now = new Date()) {
       if (account)
         await sendEmail({
           to: account.email,
-          subject: 'Your Tibay Premium has ended',
+          subject: 'Your Tibay PH Premium has ended',
           heading: 'Your account is now on the Free plan',
           paragraphs: ['Your Premium period has ended. Nothing was deleted — projects and photos above the Free limits are hidden until you subscribe again.'],
           action: { label: 'Subscribe to Premium', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
@@ -389,7 +389,7 @@ export async function runSubscriptionMaintenance(now = new Date()) {
   for (const sub of due) {
     await sendEmail({
       to: sub.email,
-      subject: 'Your Tibay Premium ends soon',
+      subject: 'Your Tibay PH Premium ends soon',
       heading: `Premium ends on ${formatDate(sub.end)}`,
       paragraphs: ['To keep all your projects visible and your branding on quotations, subscribe to Premium from your subscription page once this period ends.'],
       action: { label: 'View subscription', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
