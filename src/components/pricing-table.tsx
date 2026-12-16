@@ -6,12 +6,17 @@ import { formatQuota, type PlanConfig, type PlanLimits } from '@/lib/plans';
 import { Button } from './ui/button';
 import { Badge } from './ui/misc';
 
-const rows: { label: string; value: (limits: PlanLimits) => string | boolean }[] = [
+/** `premium` is true for the Premium column: placement in the directory and feed comes with the plan itself, not from a configurable limit. */
+const rows: { label: string; value: (limits: PlanLimits, premium: boolean) => string | boolean }[] = [
   { label: 'Public profile page', value: () => true },
   { label: 'Directory listing', value: () => true },
   { label: 'Profile QR code', value: () => true },
   { label: 'Requests inbox', value: () => true },
   { label: 'Shareable quotation links', value: () => true },
+  { label: 'Statistics charts by day, week, month and year', value: (_, premium) => premium },
+  { label: 'Listed first in the directory', value: (_, premium) => premium },
+  { label: '“Featured” badge on your listing', value: (_, premium) => premium },
+  { label: 'New posts featured at the top of the community', value: (_, premium) => premium },
   { label: 'Portfolio projects', value: (l) => formatQuota(l.projects) },
   { label: 'Photos per project', value: (l) => String(l.photosPerProject) },
   { label: 'Project timeline updates', value: (l) => (l.updatesPerProject === null ? 'Unlimited' : `${l.updatesPerProject} per project`) },
@@ -37,7 +42,7 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
   const savings = monthly * 12 - annual;
   // On its own page the plan names sit directly under the page title; on the home page they are inside a titled section.
   const Heading = compact ? 'h3' : 'h2';
-  const highlights = (limits: PlanLimits) => [`${formatQuota(limits.projects)} projects ·${limits.photosPerProject} photos each`, limits.quotationsPerMonth === null ? `${formatQuota(null)} quotations` : `${limits.quotationsPerMonth} quotations / month`, limits.postsPerDay === null ? 'Unlimited community posts' : `${limits.postsPerDay} community posts / day`];
+  const highlights = (limits: PlanLimits, premium = false) => [...(premium ? ['Listed first in the directory, with a Featured badge', 'New posts featured at the top of the community'] : ['A public page clients can find, with your own link and QR code']), `${formatQuota(limits.projects)} projects ·${limits.photosPerProject} photos each`, limits.quotationsPerMonth === null ? `${formatQuota(null)} quotations` : `${limits.quotationsPerMonth} quotations / month`, limits.postsPerDay === null ? 'Unlimited community posts' : `${limits.postsPerDay} community posts / day`];
   return (
     <div className="grid gap-8">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -75,7 +80,7 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
             {formatPHP(monthly).replace('.00', '')} <span className="text-sm font-normal tracking-normal text-muted-foreground">{labels.perMonth}</span>
           </p>
           <ul className="grid gap-1.5 text-sm text-muted-foreground">
-            {highlights(config.limits.premium).map((line) => (
+            {highlights(config.limits.premium, true).map((line) => (
               <li key={line} className="flex items-center gap-2">
                 <Check className="size-4 text-success" aria-hidden /> {line}
               </li>
@@ -113,10 +118,10 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
                     {row.label}
                   </th>
                   <td className="p-3 text-center sm:p-4">
-                    <Cell value={row.value(config.limits.free)} />
+                    <Cell value={row.value(config.limits.free, false)} />
                   </td>
                   <td className="p-3 text-center sm:p-4">
-                    <Cell value={row.value(config.limits.premium)} />
+                    <Cell value={row.value(config.limits.premium, true)} />
                   </td>
                 </tr>
               ))}

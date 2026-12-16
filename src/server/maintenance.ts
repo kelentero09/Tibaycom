@@ -4,7 +4,8 @@ import { reportProblem } from './alerts';
 import { audit } from './audit';
 import { runSubscriptionMaintenance } from './billing';
 import { getDb, getEnv, schema } from './db';
-import { currentPeriod } from './entitlements';
+import { currentDay, currentPeriod } from './entitlements';
+import { STATS_RETENTION_DAYS } from './stats';
 
 const CURSOR_KEY = 'r2_cleanup_cursor';
 const ORPHAN_GRACE_MS = 24 * 3600_000;
@@ -65,6 +66,8 @@ async function pruneExpiredRows(now = Date.now()) {
     // period is ever read, so anything from before the previous month is dead weight. Periods sort as text:
     // '2026-09-30' and '2026-09' both come before '2026-10'.
     db.delete(schema.usageCounters).where(lt(schema.usageCounters.period, currentPeriod(new Date(now - 62 * 86_400_000)))),
+    // Page statistics are only read for the last 60 days.
+    db.delete(schema.profileStats).where(lt(schema.profileStats.day, currentDay(new Date(now - STATS_RETENTION_DAYS * 86_400_000)))),
   ]);
 }
 

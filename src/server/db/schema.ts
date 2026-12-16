@@ -412,6 +412,27 @@ export const usageCounters = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.period, t.kind] })],
 );
 
+export const PROFILE_STAT_KINDS = ['view', 'contact', 'quotation_open', 'request', 'stay_seconds', 'stay_visits'] as const;
+
+/**
+ * How often a professional's page worked for them, one row per profile per day (YYYY-MM-DD in Asia/Manila) per kind:
+ * page visits, taps on a contact detail (call, Messenger, Facebook), opens of a shared quotation link, requests
+ * received, and time spent on the page (total seconds, and the number of visits those seconds came from).
+ * Counts only — no visitor is identified.
+ */
+export const profileStats = sqliteTable(
+  'profile_stats',
+  {
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    kind: text('kind', { enum: PROFILE_STAT_KINDS }).notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.day, t.kind] })],
+);
+
 /* ------------------------------------------------------------------ */
 /* Billing                                                             */
 /* ------------------------------------------------------------------ */

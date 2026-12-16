@@ -1,8 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api-client';
 import { isProfessionalIntent } from '@/lib/community';
@@ -12,16 +11,25 @@ import { IntentPicker } from '../intent-picker';
 import { ChipSelect, LocationFields, useLocations } from '../location-fields';
 import { ProfessionPicker } from '../profession-picker';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
+import { Dialog, DialogContent } from '../ui/dialog';
 import { Field, Input, Select, Textarea } from '../ui/form';
 import { FormError } from '../ui/form-error';
 
 export type EditableProfile = ProfileUpdateInput;
 
+/**
+ * The profile form. It has no button of its own: “Edit profile” in the account menu links to the member’s page with
+ * `?edit=1`, the page mounts this, and closing it takes the marker back out of the address.
+ */
 export function ProfileEditor({ initial }: { initial: EditableProfile }) {
   const router = useRouter();
   const locations = useLocations();
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const [open, setOpen] = useState(true);
+  const close = () => {
+    setOpen(false);
+    router.replace(pathname, { scroll: false });
+  };
   const [form, setForm] = useState(initial);
   const [servicesText, setServicesText] = useState(initial.services.join('\n'));
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +47,7 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
     try {
       await api('/api/profile', { method: 'PATCH', body: { ...form, services: professional ? services : [], professions: professional ? form.professions : [], specializations: form.specializations.filter((s) => availableSpecs.includes(s)) } });
       toast.success('Profile updated');
-      setOpen(false);
+      close();
       router.refresh();
     } catch (err) {
       setError(errorMessage(err));
@@ -49,22 +57,7 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setForm(initial);
-          setServicesText(initial.services.join('\n'));
-          setError(null);
-        }
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button size="sm">
-          <Pencil aria-hidden /> Edit profile
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent title="Edit profile" description="Changes appear on your public page right away." className="sm:max-w-2xl">
         <form onSubmit={save} className="grid gap-5" noValidate>
           <FormError message={error} />
@@ -136,7 +129,7 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
             </span>
           </label>
           <div className="sticky -bottom-5 -mx-5 -mb-5 flex justify-end gap-2 border-t bg-background px-5 py-3">
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={close}>
               Cancel
             </Button>
             <Button type="submit" loading={saving}>

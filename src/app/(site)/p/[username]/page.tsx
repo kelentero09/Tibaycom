@@ -4,14 +4,14 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { PostCard } from '@/components/community/post-card';
-import { BriefcaseBusiness, CalendarRange, CheckCircle2, CreditCard, EyeOff, FileText, FolderOpen, Globe, Inbox, MapPin, MessageCircle, Phone, Settings, Sparkles, Wrench } from 'lucide-react';
+import { BriefcaseBusiness, CalendarRange, CheckCircle2, EyeOff, FolderOpen, Globe, MapPin, MessageCircle, Phone, Sparkles, Wrench } from 'lucide-react';
 import { ImageUpload } from '@/components/profile/image-upload';
-import { PreviewBar, PreviewToggle } from '@/components/profile/preview-bar';
 import { ProfileEditor } from '@/components/profile/profile-editor';
 import { ProjectEditor } from '@/components/profile/project-editor';
 import { InquiryDialog, ReportDialog, ShareTools } from '@/components/profile/visitor-tools';
 import { ReviewsSection } from '@/components/reviews/reviews-section';
 import { RatingBadge } from '@/components/reviews/stars';
+import { StatBeacon } from '@/components/stat-beacon';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge, EmptyState } from '@/components/ui/misc';
 import { UpgradeBanner } from '@/components/upgrade-prompt';
@@ -21,11 +21,11 @@ import { getSession, isAdmin } from '@/server/auth';
 import { getEnv } from '@/server/db';
 import { getPlanConfig } from '@/server/entitlements';
 import { getProfilePosts } from '@/server/community';
-import { countNewInquiries, getFullProfile, getProfileByUserId } from '@/server/profiles';
+import { getFullProfile, getProfileByUserId } from '@/server/profiles';
 import { getReviewSummary, listReviews } from '@/server/reviews';
 import { imageUrl } from '@/server/storage';
 
-type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ welcome?: string; view?: string }> };
+type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ welcome?: string; view?: string; edit?: string }> };
 
 const load = cache(async (username: string, preview: boolean) => {
   const session = await getSession();
@@ -75,7 +75,7 @@ const currentTime = () => Date.now();
 
 
 export default async function ProfilePage({ params, searchParams }: Props) {
-  const { welcome, view } = await searchParams;
+  const { welcome, view, edit } = await searchParams;
   const preview = view === 'public';
   const data = await load((await params).username, preview);
   if (!data) notFound();
@@ -95,8 +95,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const telHref = profile.phone ? `tel:${profile.phone.replace(/[^+\d]/g, '')}` : null;
   const session = await getSession();
   const viewerId = session?.user.id ?? null;
-  const [newInquiries, posts, viewerProfile, reviewSummary, reviews] = await Promise.all([
-    editing ? countNewInquiries(profile.id) : 0,
+  const [posts, viewerProfile, reviewSummary, reviews] = await Promise.all([
     getProfilePosts(profile.id, viewerId),
     viewerId ? getProfileByUserId(viewerId) : null,
     professional ? getReviewSummary(profile.id) : null,
@@ -143,64 +142,29 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     <>
       {professional && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />}
 
-      {isOwner && preview && <PreviewBar username={profile.username} url={pageUrl} isPublished={profile.isPublished && profile.status === 'active'} />}
+      {!isOwner && <StatBeacon username={profile.username} />}
 
-      {editing && (
-        <div className="border-b bg-subtle">
-          <div className="container-page flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">This is your page.</span> Only you can see the edit controls.{' '}
-              <Badge variant={entitlements.plan === 'premium' ? 'accent' : 'outline'}>{entitlements.plan === 'premium' ? 'Premium' : 'Free plan'}</Badge>
-            </p>
-            <nav aria-label="Manage profile" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:pb-0">
-              <ProfileEditor
-                initial={{
-                  intent: profile.intent,
-                  businessName: profile.businessName,
-                  bio: profile.bio,
-                  professions,
-                  specializations,
-                  services: profile.services,
-                  yearsExperience: profile.yearsExperience,
-                  province: profile.province,
-                  city: profile.city,
-                  serviceAreas: profile.serviceAreas,
-                  phone: profile.phone,
-                  contactEmail: profile.contactEmail,
-                  facebookUrl: profile.facebookUrl,
-                  messengerUrl: profile.messengerUrl,
-                  isPublished: profile.isPublished,
-                }}
-              />
-              <PreviewToggle username={profile.username} />
-              {professional && (
-                <>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/inbox">
-                      <Inbox aria-hidden /> Requests
-                      {newInquiries > 0 && <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-medium leading-none text-accent-foreground">{newInquiries}</span>}
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/quotations">
-                      <FileText aria-hidden /> Quotations
-                    </Link>
-                  </Button>
-                </>
-              )}
-              <Button asChild variant="outline" size="sm">
-                <Link href="/account/subscription">
-                  <CreditCard aria-hidden /> Subscription
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/account/security">
-                  <Settings aria-hidden /> Settings
-                </Link>
-              </Button>
-            </nav>
-          </div>
-        </div>
+      {/* Opened from “Edit profile” in the account menu, which links here with ?edit=1. */}
+      {editing && edit && (
+        <ProfileEditor
+          initial={{
+            intent: profile.intent,
+            businessName: profile.businessName,
+            bio: profile.bio,
+            professions,
+            specializations,
+            services: profile.services,
+            yearsExperience: profile.yearsExperience,
+            province: profile.province,
+            city: profile.city,
+            serviceAreas: profile.serviceAreas,
+            phone: profile.phone,
+            contactEmail: profile.contactEmail,
+            facebookUrl: profile.facebookUrl,
+            messengerUrl: profile.messengerUrl,
+            isPublished: profile.isPublished,
+          }}
+        />
       )}
 
       {/* Hero */}
@@ -290,7 +254,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         {editing && welcome && <Alert variant="success">Your page is live. Add a photo, a short description and your first project so people can see your work.</Alert>}
         {editing && !profile.isPublished && (
           <Alert variant="warning">
-            <EyeOff className="mr-1.5 inline size-4" aria-hidden /> Your page is hidden. Turn on “Show my profile publicly” in Edit profile to appear in the directory.
+            <EyeOff className="mr-1.5 inline size-4" aria-hidden /> Your page is hidden. Turn on “Show my profile publicly” in Edit profile (in the account menu) to appear in the directory.
           </Alert>
         )}
         {profile.status === 'suspended' && <Alert variant="destructive">This profile has been suspended by Tibay PH and is not visible to the public.</Alert>}
@@ -312,7 +276,12 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             {profile.bio ? (
               <p className="max-w-3xl whitespace-pre-line text-base leading-relaxed text-foreground/90">{profile.bio}</p>
             ) : (
-              <p className="text-sm text-muted-foreground">Tell people about yourself and your work — tap “Edit profile”.</p>
+              <p className="text-sm text-muted-foreground">
+                Tell people about yourself and your work.{' '}
+                <Link href={`/p/${profile.username}?edit=1`} scroll={false} className="font-medium text-foreground underline underline-offset-4">
+                  Edit profile
+                </Link>
+              </p>
             )}
           </Section>
         )}
@@ -455,21 +424,21 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               <ul className="grid gap-1 text-sm sm:grid-cols-2">
                 {telHref && (
                   <li>
-                    <a href={telHref} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-muted">
+                    <a href={telHref} data-stat="contact" className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-muted">
                       <Phone className="size-4 text-muted-foreground" aria-hidden /> {profile.phone}
                     </a>
                   </li>
                 )}
                 {profile.messengerUrl && (
                   <li>
-                    <a href={profile.messengerUrl} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-muted">
+                    <a href={profile.messengerUrl} data-stat="contact" target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-muted">
                       <MessageCircle className="size-4 text-muted-foreground" aria-hidden /> Message on Messenger
                     </a>
                   </li>
                 )}
                 {profile.facebookUrl && (
                   <li>
-                    <a href={profile.facebookUrl} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-muted">
+                    <a href={profile.facebookUrl} data-stat="contact" target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-muted">
                       <Globe className="size-4 text-muted-foreground" aria-hidden /> Facebook page
                     </a>
                   </li>
@@ -490,7 +459,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden" data-no-print>
             {telHref && (
               <Button asChild variant="outline" size="lg" className="shrink-0 max-[359px]:px-4">
-                <a href={telHref} aria-label={`Call ${profile.businessName}`}>
+                <a href={telHref} data-stat="contact" aria-label={`Call ${profile.businessName}`}>
                   <Phone aria-hidden /> Call
                 </a>
               </Button>

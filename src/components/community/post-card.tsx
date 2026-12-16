@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api-client';
 import { INTENT_INFO, POST_KIND_LABELS, timeAgo, type Intent, type PostKind } from '@/lib/community';
 import { cn } from '@/lib/utils';
+import { PhotoViewer } from '../profile/photo-gallery';
 import { ConfirmDialog } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown';
 import { Badge, type BadgeVariant } from '../ui/misc';
@@ -94,6 +95,7 @@ export function PostCard({ post, viewer, linkToPost = true, onDeleted }: { post:
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [expanded, setExpanded] = useState(!linkToPost);
   const place = [post.city, post.province].filter(Boolean).join(', ');
@@ -187,17 +189,18 @@ export function PostCard({ post, viewer, linkToPost = true, onDeleted }: { post:
       {post.photos.length > 0 && (
         <div className={cn('grid gap-1.5 overflow-hidden rounded-lg', post.photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
           {post.photos.map((photo, i) => (
-            <a
+            <button
               key={photo.id}
-              href={photo.url}
-              target="_blank"
-              rel="noopener"
+              type="button"
+              onClick={() => setPhotoIndex(i)}
+              aria-label={`Open photo ${i + 1} of ${post.photos.length}`}
               className={cn('block overflow-hidden bg-muted', post.photos.length === 1 ? 'aspect-[16/10]' : 'aspect-square', post.photos.length === 3 && i === 0 && 'row-span-2 aspect-auto')}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.url} alt={`Photo ${i + 1} from ${post.author.businessName}`} loading="lazy" className="size-full object-cover transition-transform hover:scale-[1.02]" />
-            </a>
+            </button>
           ))}
+          <PhotoViewer photos={post.photos} title={`Photos from ${post.author.businessName}`} index={photoIndex} onIndexChange={setPhotoIndex} />
         </div>
       )}
 

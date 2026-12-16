@@ -12,7 +12,7 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent } from './ui/dialog';
 
 /** The moment a user runs into a plan limit. Each has its own message so the prompt explains exactly what they gain. */
-export type UpgradeReason = 'projects' | 'photos' | 'quotations' | 'cover' | 'history' | 'branding' | 'posts' | 'updates' | 'generic';
+export type UpgradeReason = 'projects' | 'photos' | 'quotations' | 'cover' | 'history' | 'branding' | 'posts' | 'updates' | 'statistics' | 'generic';
 export const UPGRADE_EVENT = 'tibay:upgrade';
 
 /** Opens the upgrade dialog from anywhere (also fired automatically by the API client on a plan-limit response). */
@@ -30,11 +30,12 @@ const copy = (premium: PlanLimits): Record<UpgradeReason, Copy> => ({
   branding: { title: 'Put your logo on every quotation', body: 'Premium adds your logo to quotations and removes the “Made with Tibay PH” footer.' },
   posts: { title: 'You’ve posted a lot today', body: 'Free accounts can share a few community posts a day. With Premium you can post as often as you like and share every update from site.' },
   updates: { title: 'This timeline is full', body: `Premium lets you log ${premium.updatesPerProject === null ? 'unlimited' : premium.updatesPerProject} progress updates per project, so clients can follow the build from groundwork to turnover.` },
-  generic: { title: 'Do more with Premium', body: 'More projects, more photos per project, more quotations and your own branding.' },
+  statistics: { title: 'See who is looking at your page', body: 'Premium unlocks your statistics charts: page visits, time on page, contact taps and requests, by day, week, month and year.' },
+  generic: { title: 'Get seen first with Premium', body: 'Premium puts your page at the top of the directory with a Featured badge, and lets you show more of your work.' },
 });
 
 function benefits(premium: PlanLimits) {
-  return [`${premium.projects === null ? 'Unlimited' : premium.projects} projects, ${premium.photosPerProject} photos each`, `${quotes(premium).replace(/^u/, 'U')}, with your logo`, 'Quotation history and a custom cover photo', 'No “Made with Tibay PH” on your profile'];
+  return ['Listed first in the directory, with a Featured badge', 'New posts featured at the top of the community', 'Statistics charts for your page, by day, week, month and year', `${premium.projects === null ? 'Unlimited' : premium.projects} projects, ${premium.photosPerProject} photos each`, `${quotes(premium).replace(/^u/, 'U')}, with your logo`, 'A custom cover photo and no “Made with Tibay PH” on your page'];
 }
 
 type HostProps = { monthly: number; annual: number; premium: PlanLimits };

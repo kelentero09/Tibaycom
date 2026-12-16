@@ -4,6 +4,7 @@ import { getDb, getEnv, newId, schema } from '@/server/db';
 import { sendEmail } from '@/server/email';
 import { ApiError, parseBody, route, verifyTurnstile } from '@/server/http';
 import { emailFromContact, newThreadToken, threadUrl } from '@/server/inquiries';
+import { recordRequest } from '@/server/stats';
 
 const { profiles, user, inquiries } = schema;
 
@@ -28,6 +29,8 @@ export const POST = route<'public', { username: string }>({ access: 'public', li
   const id = newId();
   const token = newThreadToken();
   await db.insert(inquiries).values({ id, profileId: target.id, name: input.name, contact: input.contact, message: input.message, threadToken: token, senderUserId: viewer?.id ?? null, lastMessageAt: new Date() });
+  // A statistic must never cost the professional a lead: the request is already saved.
+  await recordRequest(target.id).catch((error) => console.error('[stats] request not counted', error));
 
   const sent = await sendEmail({
     to: target.contactEmail || target.accountEmail,

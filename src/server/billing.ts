@@ -6,6 +6,7 @@ import { reportProblem } from './alerts';
 import { audit } from './audit';
 import { getDb, getEnv, newId, schema } from './db';
 import { sendEmail } from './email';
+import { pageValueLines } from './stats';
 import { getPlanConfig, isSubscriptionActive } from './entitlements';
 import { ApiError } from './http';
 import {
@@ -535,7 +536,7 @@ export async function runSubscriptionMaintenance(now = new Date()) {
           to: account.email,
           subject: 'Your Tibay PH Premium has ended',
           heading: 'Your account is now on the Free plan',
-          paragraphs: ['Your Premium period has ended. Nothing was deleted — projects and photos above the Free limits are hidden until you subscribe again.'],
+          paragraphs: ['Your Premium period has ended. Nothing was deleted — projects and photos above the Free limits are hidden until you subscribe again. Your page is no longer listed first in the directory or marked Featured.', ...(await pageValueLines(sub.userId, false))],
           action: { label: 'Subscribe to Premium', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
         });
     } catch (error) {
@@ -564,7 +565,7 @@ export async function runSubscriptionMaintenance(now = new Date()) {
       to: sub.email,
       subject: 'Your Tibay PH Premium ends soon',
       heading: `Premium ends on ${formatDate(sub.end)}`,
-      paragraphs: ['To keep all your projects visible and your branding on quotations, renew Premium from your subscription page. Nothing is charged unless you choose to pay.'],
+      paragraphs: [...(await pageValueLines(sub.userId, true)), 'To stay listed first in the directory with your Featured badge, and to keep all your projects visible and your branding on quotations, renew Premium from your subscription page. Nothing is charged unless you choose to pay.'],
       action: { label: 'View subscription', url: `${env.PUBLIC_SITE_URL}/account/subscription` },
     });
     await db.update(subscriptions).set({ reminderSentAt: now }).where(eq(subscriptions.id, sub.id));

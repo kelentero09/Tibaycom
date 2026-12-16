@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ArrowLeft, CalendarRange, MapPin } from 'lucide-react';
 import { PhotoGallery } from '@/components/profile/photo-gallery';
-import { PreviewBar } from '@/components/profile/preview-bar';
 import { ProjectEditor } from '@/components/profile/project-editor';
 import { TimelineUpdateEditor } from '@/components/profile/timeline-editor';
 import { InquiryDialog } from '@/components/profile/visitor-tools';
@@ -81,8 +80,6 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      {isOwner && preview && <PreviewBar username={profile.username} url={`${env.PUBLIC_SITE_URL}/p/${profile.username}/projects/${project.id}`} isPublished={profile.isPublished && profile.status === 'active'} />}
-
       <div className="container-page grid gap-8 py-8">
         <Link href={profileHref} className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" aria-hidden /> {profile.businessName}

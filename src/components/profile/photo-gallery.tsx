@@ -7,12 +7,11 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 type Photo = { id: string; url: string };
 
 /**
- * Project photos: the cover (first photo) is shown large, the rest as a grid.
- * Tapping opens a full-screen viewer with swipe-free, thumb-reachable previous / next and arrow-key support.
+ * The full-screen photo viewer, shown over the page (never in a new tab), with thumb-reachable previous / next and
+ * arrow-key support. `index` is the photo on screen, or null while the viewer is closed.
  */
-export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string }) {
-  const [index, setIndex] = useState<number | null>(null);
-  const step = useCallback((delta: number) => setIndex((i) => (i === null ? i : (i + delta + photos.length) % photos.length)), [photos.length]);
+export function PhotoViewer({ photos, title, index, onIndexChange }: { photos: Photo[]; title: string; index: number | null; onIndexChange: (index: number | null) => void }) {
+  const step = useCallback((delta: number) => index !== null && onIndexChange((index + delta + photos.length) % photos.length), [index, onIndexChange, photos.length]);
 
   useEffect(() => {
     if (index === null) return;
@@ -24,9 +23,50 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
     return () => window.removeEventListener('keydown', onKey);
   }, [index, step]);
 
-  if (!photos.length) return null;
   const current = index === null ? null : photos[index];
   const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25';
+
+  return (
+    <DialogPrimitive.Root open={index !== null} onOpenChange={(open) => !open && onIndexChange(null)}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay data-overlay className="fixed inset-0 z-50 bg-slate-950/90" />
+        <DialogPrimitive.Content data-surface="dark" className="fixed inset-0 z-50 flex items-center justify-center p-3 outline-none sm:p-8" aria-describedby={undefined}>
+          <DialogPrimitive.Title className="sr-only">
+            {title} — photo {(index ?? 0) + 1} of {photos.length}
+          </DialogPrimitive.Title>
+          {current && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={current.id} src={current.url} alt={`${title} — photo ${(index ?? 0) + 1}`} className="max-h-full max-w-full animate-fade-in rounded-lg object-contain" />
+          )}
+          <DialogPrimitive.Close className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25" aria-label="Close">
+            <X className="size-5" />
+          </DialogPrimitive.Close>
+          {photos.length > 1 && (
+            <>
+              <button type="button" onClick={() => step(-1)} className={`${navButton} left-3`} aria-label="Previous photo">
+                <ChevronLeft className="size-6" />
+              </button>
+              <button type="button" onClick={() => step(1)} className={`${navButton} right-3`} aria-label="Next photo">
+                <ChevronRight className="size-6" />
+              </button>
+              <p className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-sm text-white backdrop-blur" aria-hidden>
+                {(index ?? 0) + 1} / {photos.length}
+              </p>
+            </>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+/**
+ * Project photos: the cover (first photo) is shown large, the rest as a grid.
+ * Tapping opens the full-screen viewer.
+ */
+export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string }) {
+  const [index, setIndex] = useState<number | null>(null);
+  if (!photos.length) return null;
 
   return (
     <>
@@ -43,36 +83,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
         ))}
       </ul>
 
-      <DialogPrimitive.Root open={index !== null} onOpenChange={(open) => !open && setIndex(null)}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay data-overlay className="fixed inset-0 z-50 bg-slate-950/90" />
-          <DialogPrimitive.Content data-surface="dark" className="fixed inset-0 z-50 flex items-center justify-center p-3 outline-none sm:p-8" aria-describedby={undefined}>
-            <DialogPrimitive.Title className="sr-only">
-              {title} — photo {(index ?? 0) + 1} of {photos.length}
-            </DialogPrimitive.Title>
-            {current && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={current.id} src={current.url} alt={`${title} — photo ${(index ?? 0) + 1}`} className="max-h-full max-w-full animate-fade-in rounded-lg object-contain" />
-            )}
-            <DialogPrimitive.Close className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25" aria-label="Close">
-              <X className="size-5" />
-            </DialogPrimitive.Close>
-            {photos.length > 1 && (
-              <>
-                <button type="button" onClick={() => step(-1)} className={`${navButton} left-3`} aria-label="Previous photo">
-                  <ChevronLeft className="size-6" />
-                </button>
-                <button type="button" onClick={() => step(1)} className={`${navButton} right-3`} aria-label="Next photo">
-                  <ChevronRight className="size-6" />
-                </button>
-                <p className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-sm text-white backdrop-blur" aria-hidden>
-                  {(index ?? 0) + 1} / {photos.length}
-                </p>
-              </>
-            )}
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      <PhotoViewer photos={photos} title={title} index={index} onIndexChange={setIndex} />
     </>
   );
 }

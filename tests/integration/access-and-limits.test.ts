@@ -68,16 +68,17 @@ describe('authentication and CSRF', () => {
 });
 
 describe('onboarding', () => {
-  it('creates one profile per user, rejects reserved usernames and adjusts a taken one to the nearest free link', async () => {
+  it('creates one profile per user, rejects reserved usernames and refuses a profile link that is already taken', async () => {
     const input = { username: 'Frank-Builds', intent: 'seeking_clients', businessName: 'Frank Builds', professions: ['mason', 'carpenter'], province: 'Cebu', city: 'Argao' };
     expect((await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'admin' } })).status).toBe(422);
-    // "pro-alice" belongs to Alice and "pro-alice-2" is taken as well: Frank gets the next free one instead of an error.
-    await env.DB.prepare("UPDATE profiles SET username = 'pro-alice-2' WHERE username = 'pro-bob'").run();
-    const created = await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'Pro-Alice' } });
+    // "pro-alice" belongs to Alice: Frank is told so and nothing is created or renamed for him.
+    const refused = await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'Pro-Alice' } });
+    expect(refused.status).toBe(409);
+    expect(await count("SELECT COUNT(*) AS n FROM profiles WHERE user_id = 'frank'")).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM profiles WHERE username LIKE 'pro-alice%'")).toBe(1);
+    const created = await call(createProfileRoute, { as: 'frank', body: input });
     expect(created.status).toBe(200);
-    expect(created.data.username).toBe('pro-alice-3');
-    expect(await count("SELECT COUNT(*) AS n FROM profiles WHERE username = 'pro-alice'")).toBe(1);
-    await env.DB.prepare("UPDATE profiles SET username = 'pro-bob' WHERE username = 'pro-alice-2'").run();
+    expect(created.data.username).toBe('frank-builds');
     expect(await count("SELECT COUNT(*) AS n FROM profile_professions WHERE profile_id = (SELECT id FROM profiles WHERE user_id = 'frank')")).toBe(2);
     expect((await call(createProfileRoute, { as: 'frank', body: { ...input, username: 'frank-two' } })).status).toBe(409);
   });

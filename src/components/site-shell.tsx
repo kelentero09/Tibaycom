@@ -6,7 +6,7 @@ import { countNewInquiries, getProfileByUserId } from '@/server/profiles';
 import { countUnreadSentRequests } from '@/server/inquiries';
 import { NotificationBell } from './community/notification-bell';
 import { LanguageToggle } from './language-toggle';
-import { MobileNav } from './mobile-nav';
+import { MainNav, MobileNav } from './mobile-nav';
 import { Button } from './ui/button';
 import { UserMenu } from './user-menu';
 
@@ -28,8 +28,6 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-const navLink = 'rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground';
-
 export async function SiteHeader() {
   const [session, t, locale] = await Promise.all([getSession(), getT(), getLocale()]);
   const profile = session ? await getProfileByUserId(session.user.id) : null;
@@ -38,6 +36,11 @@ export async function SiteHeader() {
     session ? countUnreadNotifications(session.user.id) : 0,
     session ? countUnreadSentRequests(session.user.id) : 0,
   ]);
+  const links = [
+    { href: '/directory', label: t.nav.find },
+    { href: '/community', label: t.nav.community },
+    { href: '/pricing', label: t.nav.pricing },
+  ];
   return (
     <header data-no-print className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
       <div className="hazard-stripe h-1" aria-hidden />
@@ -47,17 +50,7 @@ export async function SiteHeader() {
       <div className="container-page flex h-14 items-center justify-between gap-3">
         <div className="flex items-center gap-5">
           <Logo />
-          <nav aria-label="Main" className="hidden items-center gap-1 text-sm sm:flex">
-            <Link href="/directory" className={navLink}>
-              {t.nav.find}
-            </Link>
-            <Link href="/community" className={navLink}>
-              {t.nav.community}
-            </Link>
-            <Link href="/pricing" className={navLink}>
-              {t.nav.pricing}
-            </Link>
-          </nav>
+          <MainNav links={links} />
         </div>
         <div className="flex items-center gap-1">
           <LanguageToggle locale={locale} label={t.nav.language} />
@@ -77,11 +70,7 @@ export async function SiteHeader() {
           )}
           <MobileNav
             label="Menu"
-            links={[
-              { href: '/directory', label: t.nav.find },
-              { href: '/community', label: t.nav.community },
-              { href: '/pricing', label: t.nav.pricing },
-            ]}
+            links={links}
             account={
               session
                 ? []

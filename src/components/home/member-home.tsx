@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Eye, FileText, Inbox, MessageSquareText, MessagesSquare, PenLine, Search, UserRoundPlus } from 'lucide-react';
+import { ArrowRight, ChartNoAxesColumn, Eye, FileText, Inbox, Lock, MessageSquareText, MessagesSquare, PenLine, Search, UserRoundPlus } from 'lucide-react';
 import { PostCard } from '@/components/community/post-card';
 import { ProfessionalCard } from '@/components/professional-card';
 import { RatingBadge } from '@/components/reviews/stars';
@@ -42,11 +42,13 @@ export async function MemberHome({ user }: { user: { id: string; name: string } 
   const firstName = (profile && !professional ? profile.businessName : user.name).trim().split(/\s+/)[0] || 'there';
   const avatar = imageUrl(profile?.avatarKey ?? null);
 
-  const actions: { href: string; label: string; icon: typeof Inbox; count?: number }[] = professional
+  const actions: { href: string; label: string; icon: typeof Inbox; count?: number; locked?: boolean }[] = professional
     ? [
         { href: `/p/${profile.username}`, label: 'My page', icon: Eye },
         { href: '/inbox', label: 'Requests', icon: Inbox, count: newInquiries },
         { href: '/quotations/new', label: 'New quotation', icon: FileText },
+        // The charts are a Premium feature: a free member sees the padlock here and the prices when they open it.
+        { href: '/account/analytics', label: 'Statistics', icon: ChartNoAxesColumn, locked: entitlements?.plan !== 'premium' },
         { href: '/community', label: 'Write a post', icon: PenLine },
       ]
     : [
@@ -66,10 +68,16 @@ export async function MemberHome({ user }: { user: { id: string; name: string } 
           <p className="text-muted-foreground">Here is what is happening in the Tibay PH community today.</p>
         </div>
         <nav aria-label="Shortcuts" className="flex flex-wrap gap-2">
-          {actions.map(({ href, label, icon: Icon, count }) => (
+          {actions.map(({ href, label, icon: Icon, count, locked }) => (
             <Button key={href + label} asChild variant="outline" className="bg-background">
               <Link href={href}>
                 <Icon aria-hidden /> {label}
+                {locked && (
+                  <>
+                    <Lock className="size-3.5 text-muted-foreground" aria-hidden />
+                    <span className="sr-only">(Premium)</span>
+                  </>
+                )}
                 {!!count && <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-medium leading-none text-accent-foreground">{count}</span>}
               </Link>
             </Button>

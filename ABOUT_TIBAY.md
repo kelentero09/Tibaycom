@@ -20,6 +20,7 @@
 - **Requests inbox:** receive and reply to client inquiries in one place.
 - **Reviews:** collect ratings and feedback from clients.
 - **QR code:** a code for your page that you can print on calling cards, tarpaulins and vehicles.
+- **Page statistics (Premium):** charts of how many people visited your page, how long they stayed, tapped your contact details, sent a request or opened a quotation, by day, week, month and year.
 
 ### For clients
 
@@ -40,6 +41,9 @@
 |---|---|---|
 | Price | ₱0 | ₱399 a month, or ₱3,990 a year (saves ₱798) |
 | Profile, directory listing, QR code, inbox | Yes | Yes |
+| Statistics charts by day, week, month and year (visits, time on page, contact taps, requests) | No | Yes |
+| Listed first in the directory, with a Featured badge | No | Yes |
+| New posts featured at the top of the community | No | Yes |
 | Projects | 2 | Unlimited |
 | Photos per project | 2 | 10 |
 | Quotations | 2 a month | Unlimited |

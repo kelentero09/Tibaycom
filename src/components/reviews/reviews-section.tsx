@@ -27,7 +27,8 @@ export function ReviewsSection({ username, businessName, summary, reviews, viewe
 
   return (
     <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-      <div className="grid content-start gap-3 rounded-xl border bg-background p-5 shadow-card">
+      {/* On wide screens the summary follows the reader down the list, parked under the site header and the section tabs. */}
+      <div className="grid content-start gap-3 rounded-xl border bg-background p-5 shadow-card lg:sticky lg:top-[calc(var(--header-h)+4rem)] lg:self-start">
         {summary.count ? (
           <>
             <p className="flex items-baseline gap-1.5">

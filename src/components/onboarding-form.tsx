@@ -60,7 +60,7 @@ export function OnboardingForm({ defaultName, siteHost }: { defaultName: string;
           }}
         />
       </Field>
-      <Field label="Profile link" htmlFor="username" required hint={`${siteHost}/p/${username || 'your-name'} — if this link is taken we pick the closest free one for you.`}>
+      <Field label="Profile link" htmlFor="username" required hint={`${siteHost}/p/${username || 'your-name'} — this is the address of your page. If someone already has it, you will be asked to choose another.`}>
         <Input
           id="username"
           value={username}

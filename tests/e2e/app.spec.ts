@@ -171,9 +171,11 @@ test.describe('access control', () => {
 test.describe('professional workflow', () => {
   test('owner sees inline editing on their own profile only', async ({ page }) => {
     await login(page, FREE);
-    await expect(page.getByRole('button', { name: 'Edit profile' })).toBeVisible();
-    await page.goto('/p/santos-architects');
-    await expect(page.getByRole('button', { name: 'Edit profile' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Account menu/ }).click();
+    await page.getByRole('menuitem', { name: 'Edit profile' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit profile' })).toBeVisible();
+    await page.goto('/p/santos-architects?edit=1');
+    await expect(page.getByRole('dialog', { name: 'Edit profile' })).toHaveCount(0);
   });
 
   test('creates a quotation with correct totals', async ({ page }) => {

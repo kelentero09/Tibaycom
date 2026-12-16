@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CreditCard, FileText, Inbox, LogOut, MessageSquareText, Settings, Shield, UserRound } from 'lucide-react';
+import { ChartNoAxesColumn, CreditCard, Eye, FileText, Inbox, LogOut, MessageSquareText, Pencil, Settings, Shield, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown';
@@ -36,11 +36,32 @@ export function UserMenu({ name, email, username, isAdmin, newInquiries, unreadR
             <UserRound aria-hidden /> {username ? 'My profile' : 'Create my profile'}
           </Link>
         </DropdownMenuItem>
+        {username && (
+          <DropdownMenuItem asChild>
+            <Link href={`/p/${username}?edit=1`} scroll={false}>
+              <Pencil aria-hidden /> Edit profile
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {username && (
+          <DropdownMenuItem asChild>
+            <Link href={`/p/${username}?view=public`}>
+              <Eye aria-hidden /> Preview my page
+            </Link>
+          </DropdownMenuItem>
+        )}
         {username && takesRequests && (
           <DropdownMenuItem asChild>
             <Link href="/inbox">
               <Inbox aria-hidden /> Requests
               {newInquiries > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 py-0.5 text-xs font-medium leading-none text-accent-foreground">{newInquiries}</span>}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {username && takesRequests && (
+          <DropdownMenuItem asChild>
+            <Link href="/account/analytics">
+              <ChartNoAxesColumn aria-hidden /> Statistics
             </Link>
           </DropdownMenuItem>
         )}
