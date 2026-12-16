@@ -19,13 +19,14 @@ export function LanguageToggle({ locale, label }: { locale: Locale; label: strin
         document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
         startTransition(() => router.refresh());
       }}
-      className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"
+      className="inline-flex h-9 items-center gap-1.5 rounded-md px-1.5 text-sm min-[360px]:px-2.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"
       aria-label={`Switch language to ${label}`}
     >
       <Languages className="size-4" aria-hidden />
-      {/* Phones get the short code; the full name of the language needs more room than a one-row header has. */}
+      {/* Phones get the short code; the full name of the language needs more room than a one-row header has.
+          The narrowest phones (320px) get the icon alone, or the signed-in header runs off the screen. */}
       <span className="hidden sm:inline">{label}</span>
-      <span className="font-medium uppercase sm:hidden" aria-hidden>
+      <span className="hidden font-medium uppercase min-[360px]:inline sm:hidden" aria-hidden>
         {next === 'fil' ? 'FIL' : 'EN'}
       </span>
     </button>

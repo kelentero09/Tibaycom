@@ -43,3 +43,6 @@ coverage/
 
 # Downloaded OAuth credential files — never commit
 client_secret*.json
+
+# Quotation PDFs downloaded while testing — they can hold client names and prices
+/Q-*.pdf

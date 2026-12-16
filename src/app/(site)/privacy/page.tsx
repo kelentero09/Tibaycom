@@ -35,6 +35,8 @@ export default function PrivacyPage() {
       <p>When a visitor sends a quotation request through a profile, the name, contact details and message are delivered to that professional only — by email and in their private requests inbox on Tibay PH. Requests are deleted automatically after 180 days, and the professional can delete them sooner.</p>
       <h2>Shared quotation links</h2>
       <p>A professional may share a quotation through a private link. Anyone who has the link can view that quotation until the professional turns the link off or deletes the quotation. These pages are not indexed by search engines.</p>
+      <h2>Page statistics</h2>
+      <p>We count how often a professional’s page and shared quotations are opened, how long a page stays on screen, and how often its contact buttons are tapped, so that the professional can see how their page is doing. Only daily totals are kept: we do not record who visited or build a profile of any visitor. These totals are deleted after about two years.</p>
       <h2>Service providers</h2>
       <p>We share data only with processors that help us run Tibay PH: Cloudflare (hosting, database, storage and bot protection), PayPal (payments), Resend (email delivery) and, if you choose social sign-in, Google or Meta (authentication). Some of these process data outside the Philippines under appropriate safeguards.</p>
       <h2>Retention</h2>
