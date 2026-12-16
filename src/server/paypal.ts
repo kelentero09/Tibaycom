@@ -70,7 +70,7 @@ export class PaypalError extends Error {
   }
 }
 
-/** "399.00" → 39900 centavos. Returns 0 for anything that is not a plain amount. */
+/** "199.00" → 19900 centavos. Returns 0 for anything that is not a plain amount. */
 export const paypalCentavos = (value: string | undefined) => {
   const amount = Number(value);
   return Number.isFinite(amount) ? Math.round(Math.abs(amount) * 100) : 0;

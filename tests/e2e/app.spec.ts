@@ -21,7 +21,7 @@ test.describe('public site', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Filipino builders');
     await expect(page.getByRole('link', { name: /Create your free profile/ }).first()).toHaveAttribute('href', '/register');
-    await expect(page.getByText('₱399').first()).toBeVisible();
+    await expect(page.getByText('₱199').first()).toBeVisible();
   });
 
   test('pages have exactly one h1, a title, a lang attribute and no horizontal overflow', async ({ page }) => {
@@ -255,10 +255,10 @@ test.describe('professional workflow', () => {
 
   test('hitting a plan limit opens an upgrade prompt instead of an error', async ({ page, baseURL }) => {
     await login(page, FREE);
-    // The seeded Free account has 1 of 2 projects; add the second through the API.
-    await page.request.post('/api/projects', { headers: { origin: baseURL! }, data: { title: 'Second project', description: '', location: '', year: 2026 } });
+    // The seeded Free account has 1 of 3 projects; add the other two through the API.
+    for (const title of ['Second project', 'Third project']) await page.request.post('/api/projects', { headers: { origin: baseURL! }, data: { title, description: '', location: '', year: 2026 } });
     await page.goto('/p/jdc-builders');
-    await expect(page.getByText(/You’ve used all 2 project slots/)).toBeVisible();
+    await expect(page.getByText(/You’ve used all 3 project slots/)).toBeVisible();
     await page.getByRole('button', { name: 'Add project' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('You’ve filled every project slot')).toBeVisible();

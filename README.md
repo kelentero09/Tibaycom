@@ -2,8 +2,8 @@
 
 A lightweight, mobile-first SaaS for the Philippine construction industry. Contractors, architects, engineers and skilled workers get a public profile with a project portfolio, a quotation maker with PDF export, and a place in a searchable directory. Clients browse and contact professionals without registering.
 
-- **Free:** profile, directory listing, QR code, requests inbox, 2 projects, 2 photos per project, 2 quotations a month
-- **Premium (₱399 / month or ₱3,990 / year — saves ₱798):** unlimited projects, 10 photos per project, unlimited quotations, branded quotations, quotation history, custom cover photo, no platform branding
+- **Free:** profile, directory listing, QR code, requests inbox, 3 projects, 2 photos per project, 3 quotations a month
+- **Premium (₱199 / month or ₱1,990 / year — saves ₱398):** unlimited projects, 10 photos per project, unlimited quotations, branded quotations, quotation history, custom cover photo, no platform branding
 
 Also included: sign-in with Google (and Facebook when configured), English / Filipino interface, shareable quotation links, and owner alerts when emails or payments fail. Prices and limits are editable in `/admin/settings`.
 

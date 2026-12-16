@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const API = 'https://api-m.sandbox.paypal.com';
 const FILE = '.dev.vars';
-const PRICES = { monthly: '399.00', annual: '3990.00' };
+const PRICES = { monthly: '199.00', annual: '1990.00' };
 
 const fail = (message) => {
   console.error(`\n${message}\n`);

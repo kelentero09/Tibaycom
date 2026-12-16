@@ -48,7 +48,7 @@ describe('refunds', () => {
   it('never treats a refund event without amounts as a full refund', async () => {
     await setSubscription('payer', { endsInDays: 30 });
     const end = (await one<{ current_period_end: number }>("SELECT current_period_end FROM subscriptions WHERE user_id = 'payer'"))!.current_period_end;
-    await env.DB.prepare("INSERT INTO payments (id, user_id, interval, status, amount, provider_payment_id, period_end) VALUES ('pm-1', 'payer', 'monthly', 'paid', 39900, 'pay_empty', ?)").bind(end).run();
+    await env.DB.prepare("INSERT INTO payments (id, user_id, interval, status, amount, provider_payment_id, period_end) VALUES ('pm-1', 'payer', 'monthly', 'paid', 19900, 'pay_empty', ?)").bind(end).run();
     const before = outbound.webhookCalls.length;
     await recordPaypalRefund({ id: 'REFUND-EMPTY', sale_id: 'pay_empty' });
     expect(await one("SELECT status, refunded_amount FROM payments WHERE id = 'pm-1'")).toEqual({ status: 'paid', refunded_amount: 0 });

@@ -132,19 +132,19 @@ describe('quotation integrity', () => {
 });
 
 describe('plan limits cannot be bypassed', () => {
-  it('caps Free at 2 projects, even under concurrent requests', async () => {
+  it('caps Free at 3 projects, even under concurrent requests', async () => {
     const results = await Promise.all(Array.from({ length: 8 }, () => call(createProject, { as: 'carol', body: project })));
-    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
-    expect(results.filter((r) => r.status === 402)).toHaveLength(6);
-    expect(await count("SELECT COUNT(*) AS n FROM projects WHERE profile_id = 'profile-carol'")).toBe(2);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    expect(results.filter((r) => r.status === 402)).toHaveLength(5);
+    expect(await count("SELECT COUNT(*) AS n FROM projects WHERE profile_id = 'profile-carol'")).toBe(3);
   });
 
-  it('caps Free at 2 quotations per month, even under concurrent requests, and deleting does not refund quota', async () => {
+  it('caps Free at 3 quotations per month, even under concurrent requests, and deleting does not refund quota', async () => {
     const results = await Promise.all(Array.from({ length: 8 }, () => call(createQuotationRoute, { as: 'carol', body: quotation })));
     const ok = results.filter((r) => r.status === 200);
-    expect(ok).toHaveLength(2);
-    expect(results.filter((r) => r.status === 402)).toHaveLength(6);
-    expect(new Set(ok.map((r) => r.data.number)).size).toBe(2);
+    expect(ok).toHaveLength(3);
+    expect(results.filter((r) => r.status === 402)).toHaveLength(5);
+    expect(new Set(ok.map((r) => r.data.number)).size).toBe(3);
 
     await call(deleteQuotationRoute, { as: 'carol', method: 'DELETE', params: { id: String(ok[0]!.data.id) } });
     expect((await call(createQuotationRoute, { as: 'carol', body: quotation })).status).toBe(402);

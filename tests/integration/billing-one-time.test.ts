@@ -51,8 +51,8 @@ describe('one-time payment: starting an order', () => {
     const response = await startOrder(user, 'annual');
     expect(response.status).toBe(200);
     const orderId = String(response.data.orderId);
-    expect(outbound.paypalOrders.get(orderId)?.purchase_units?.[0]?.amount).toEqual({ currency_code: 'PHP', value: '3990.00' });
-    expect(await payment(orderId)).toMatchObject({ status: 'pending', amount: 399_000, provider_payment_id: null });
+    expect(outbound.paypalOrders.get(orderId)?.purchase_units?.[0]?.amount).toEqual({ currency_code: 'PHP', value: '1990.00' });
+    expect(await payment(orderId)).toMatchObject({ status: 'pending', amount: 199_000, provider_payment_id: null });
     expect(await plan(user)).toBe('free');
     expect(await subscription(user)).toBeNull();
   });
@@ -92,11 +92,11 @@ describe('one-time payment: taking the money', () => {
     expect(response.data.status).toBe('active');
 
     const row = await subscription(user);
-    expect(row).toMatchObject({ status: 'active', interval: 'monthly', price_amount: 39_900, provider_subscription_id: null, cancel_at_period_end: 0 });
+    expect(row).toMatchObject({ status: 'active', interval: 'monthly', price_amount: 19_900, provider_subscription_id: null, cancel_at_period_end: 0 });
     const days = (row!.current_period_end - before) / DAY;
     expect(days).toBeGreaterThan(27.9);
     expect(days).toBeLessThan(31.1);
-    expect(await payment(orderId)).toMatchObject({ status: 'paid', amount: 39_900, fee: 1796, net_amount: 38_104, provider_payment_id: captureId, period_end: row!.current_period_end });
+    expect(await payment(orderId)).toMatchObject({ status: 'paid', amount: 19_900, fee: 1796, net_amount: 18_104, provider_payment_id: captureId, period_end: row!.current_period_end });
     expect(outbound.emails.map((e) => e.subject)).toEqual(['Your Tibay PH Premium is active']);
     expect(await plan(user)).toBe('premium');
   });
@@ -123,7 +123,7 @@ describe('one-time payment: taking the money', () => {
     // The money was taken at PayPal, but our own response to it was lost.
     const order = approvePaypalOrder(orderId);
     order.status = 'COMPLETED';
-    order.purchase_units![0]!.payments = { captures: [{ id: 'CAPTURELOST0001', status: 'COMPLETED', amount: { currency_code: 'PHP', value: '399.00' } }] };
+    order.purchase_units![0]!.payments = { captures: [{ id: 'CAPTURELOST0001', status: 'COMPLETED', amount: { currency_code: 'PHP', value: '199.00' } }] };
     expect(await plan(user)).toBe('free');
 
     expect((await webhook(paypalWebhook({ id: 'WH-once-lost', type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'CAPTURELOST0001', supplementary_data: { related_ids: { order_id: orderId } } } }))).status).toBe(200);
@@ -154,7 +154,7 @@ describe('one-time payment: taking the money', () => {
 
     const foreign = await buyer();
     const foreignOrder = String((await startOrder(foreign)).data.orderId);
-    approvePaypalOrder(foreignOrder).purchase_units![0]!.amount = { currency_code: 'USD', value: '399.00' };
+    approvePaypalOrder(foreignOrder).purchase_units![0]!.amount = { currency_code: 'USD', value: '199.00' };
     expect((await capture(foreign, foreignOrder)).status).toBe(409);
     expect(await plan(foreign)).toBe('free');
   });
@@ -214,9 +214,9 @@ describe('one-time payment: refunds', () => {
   it('removes Premium on a full refund and counts it once', async () => {
     const user = await buyer();
     const { orderId, captureId } = await pay(user);
-    await webhook(refundEvent('WH-once-refund', captureId, '399.00'));
-    await webhook(refundEvent('WH-once-refund', captureId, '399.00')); // redelivery
-    expect(await one('SELECT status, refunded_amount FROM payments WHERE checkout_session_id = ?', orderId)).toEqual({ status: 'refunded', refunded_amount: 39_900 });
+    await webhook(refundEvent('WH-once-refund', captureId, '199.00'));
+    await webhook(refundEvent('WH-once-refund', captureId, '199.00')); // redelivery
+    expect(await one('SELECT status, refunded_amount FROM payments WHERE checkout_session_id = ?', orderId)).toEqual({ status: 'refunded', refunded_amount: 19_900 });
     expect((await subscription(user))?.status).toBe('revoked');
     expect(await plan(user)).toBe('free');
   });
@@ -235,7 +235,7 @@ describe('one-time payment: refunds', () => {
     const { captureId } = await pay(user);
     expect((await subscription(user))!.current_period_end).toBeGreaterThan(oldEnd);
 
-    await webhook(refundEvent('WH-once-early-refund', captureId, '399.00'));
+    await webhook(refundEvent('WH-once-early-refund', captureId, '199.00'));
     expect(await subscription(user)).toMatchObject({ status: 'active', current_period_end: oldEnd });
     expect(await plan(user)).toBe('premium');
   });

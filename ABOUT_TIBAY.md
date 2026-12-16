@@ -39,14 +39,14 @@
 
 | | **Free** | **Premium** |
 |---|---|---|
-| Price | ₱0 | ₱399 a month, or ₱3,990 a year (saves ₱798) |
+| Price | ₱0 | ₱199 a month, or ₱1,990 a year (saves ₱398) |
 | Profile, directory listing, QR code, inbox | Yes | Yes |
 | Statistics charts by day, week, month and year (visits, time on page, contact taps, requests) | No | Yes |
 | Listed first in the directory, with a Featured badge | No | Yes |
 | New posts featured at the top of the community | No | Yes |
-| Projects | 2 | Unlimited |
+| Projects | 3 | Unlimited |
 | Photos per project | 2 | 10 |
-| Quotations | 2 a month | Unlimited |
+| Quotations | 3 a month | Unlimited |
 | Your own branding on quotations | No | Yes |
 | Quotation history | No | Yes |
 | Custom cover photo | No | Yes |

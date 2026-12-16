@@ -36,13 +36,13 @@ export type PlanConfig = z.infer<typeof planConfigSchema>;
 
 /** Defaults; a Super Admin can override them in Platform Settings (stored in the `settings` table). */
 export const DEFAULT_PLAN_CONFIG: PlanConfig = {
-  // ₱399 / month, ₱3,990 / year (saves ₱798 against twelve monthly payments)
-  pricing: { monthly: 39_900, annual: 399_000 },
+  // ₱199 / month, ₱1,990 / year (saves ₱398 against twelve monthly payments)
+  pricing: { monthly: 19_900, annual: 199_000 },
   limits: {
     free: {
-      projects: 2,
+      projects: 3,
       photosPerProject: 2,
-      quotationsPerMonth: 2,
+      quotationsPerMonth: 3,
       updatesPerProject: 3,
       postsPerDay: 3,
       customQuotationBranding: false,

@@ -66,7 +66,7 @@ export const outbound = {
 let paypalCounter = 0;
 /** Registers a subscription at the fake PayPal: active, on the monthly plan, first payment made, created for `userId`. */
 export function paypalSubscription(userId: string, patch: Partial<PaypalSubscription> & { interval?: 'monthly' | 'annual'; paid?: boolean; amount?: string } = {}) {
-  const { interval = 'monthly', paid = true, amount = interval === 'annual' ? '3990.00' : '399.00', ...rest } = patch;
+  const { interval = 'monthly', paid = true, amount = interval === 'annual' ? '1990.00' : '199.00', ...rest } = patch;
   const days = interval === 'annual' ? 365 : 30;
   const subscription: PaypalSubscription = {
     id: `I-TEST${String(++paypalCounter).padStart(8, '0')}`,
@@ -109,7 +109,7 @@ export function installFetchMock() {
       }
       const planMatch = path.match(/^\/v1\/billing\/plans\/([^/]+)$/);
       if (planMatch) {
-        const value = planMatch[1] === PAYPAL.monthly ? '399.00' : planMatch[1] === PAYPAL.annual ? '3990.00' : null;
+        const value = planMatch[1] === PAYPAL.monthly ? '199.00' : planMatch[1] === PAYPAL.annual ? '1990.00' : null;
         if (!value) return json({ message: 'The specified resource does not exist.' }, 404);
         return json({ id: planMatch[1], billing_cycles: [{ tenure_type: 'REGULAR', sequence: 1, pricing_scheme: { fixed_price: { value, currency_code: 'PHP' } } }] });
       }
@@ -172,7 +172,7 @@ export async function setSubscription(userId: string, options: { status?: 'activ
   await env.DB.prepare(
     'INSERT INTO subscriptions (id, user_id, interval, status, price_amount, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT(user_id) DO UPDATE SET status = excluded.status, current_period_end = excluded.current_period_end',
   )
-    .bind(`sub-${userId}`, userId, options.interval ?? 'monthly', options.status ?? 'active', options.price ?? 39_900, now - 86_400_000, now + options.endsInDays * 86_400_000, now, now)
+    .bind(`sub-${userId}`, userId, options.interval ?? 'monthly', options.status ?? 'active', options.price ?? 19_900, now - 86_400_000, now + options.endsInDays * 86_400_000, now, now)
     .run();
 }
 

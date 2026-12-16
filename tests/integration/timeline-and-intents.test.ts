@@ -106,17 +106,18 @@ describe('account intents', () => {
 
 describe('owner preview', () => {
   it('shows the owner the same limited view a visitor gets', async () => {
-    // cora is on Free (2 projects); add a third directly to simulate a lapsed Premium.
+    // cora is on Free (3 projects); add more directly to simulate a lapsed Premium.
     await env.DB.prepare("INSERT INTO projects (id, profile_id, title, created_at, updated_at) VALUES ('over-1', 'profile-cora', 'Over limit', ?, ?)").bind(Date.now() + 1000, Date.now() + 1000).run();
     await env.DB.prepare("INSERT INTO projects (id, profile_id, title, created_at, updated_at) VALUES ('over-2', 'profile-cora', 'Over limit 2', ?, ?)").bind(Date.now() + 2000, Date.now() + 2000).run();
+    await env.DB.prepare("INSERT INTO projects (id, profile_id, title, created_at, updated_at) VALUES ('over-3', 'profile-cora', 'Over limit 3', ?, ?)").bind(Date.now() + 3000, Date.now() + 3000).run();
     const owner = await getFullProfile('pro-cora', 'cora');
     const preview = await getFullProfile('pro-cora', 'cora', false, true);
     const visitor = await getFullProfile('pro-cora', null);
-    expect(owner!.projects.length).toBeGreaterThan(2);
+    expect(owner!.projects.length).toBeGreaterThan(3);
     expect(preview!.projects.map((p) => p.id)).toEqual(visitor!.projects.map((p) => p.id));
-    expect(preview!.projects).toHaveLength(2);
+    expect(preview!.projects).toHaveLength(3);
     // The projects that stay public are the most recently added ones.
-    expect(visitor!.projects.map((p) => p.id)).toEqual(['over-1', 'over-2']);
+    expect(visitor!.projects.map((p) => p.id)).toEqual(['over-1', 'over-2', 'over-3']);
     expect(preview!.isOwner).toBe(true);
   });
 });

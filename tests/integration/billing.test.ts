@@ -31,7 +31,7 @@ const sale = (sub: PaypalSubscription, patch: Record<string, unknown> = {}) => (
   id: `SALE${++saleCounter}`,
   state: 'completed',
   billing_agreement_id: sub.id,
-  amount: { total: sub.plan_id === PAYPAL.annual ? '3990.00' : '399.00', currency: 'PHP' },
+  amount: { total: sub.plan_id === PAYPAL.annual ? '1990.00' : '199.00', currency: 'PHP' },
   transaction_fee: { value: '17.96', currency: 'PHP' },
   create_time: new Date().toISOString(),
   ...patch,
@@ -148,12 +148,12 @@ describe('successful payment', () => {
     expect((await webhook(saleEvent('WH-ok-1', charge))).status).toBe(200);
 
     const row = await subscription(user);
-    expect(row).toMatchObject({ status: 'active', interval: 'monthly', price_amount: 39_900, provider_subscription_id: sub.id, cancel_at_period_end: 0 });
+    expect(row).toMatchObject({ status: 'active', interval: 'monthly', price_amount: 19_900, provider_subscription_id: sub.id, cancel_at_period_end: 0 });
     const days = (row!.current_period_end - before) / DAY;
     expect(days).toBeGreaterThan(29.9 + GRACE_DAYS);
     expect(days).toBeLessThan(30.1 + GRACE_DAYS);
 
-    expect(await one('SELECT status, amount, fee, net_amount, payment_method, period_end FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', amount: 39_900, fee: 1796, net_amount: 38_104, payment_method: 'paypal', period_end: row!.current_period_end });
+    expect(await one('SELECT status, amount, fee, net_amount, payment_method, period_end FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', amount: 19_900, fee: 1796, net_amount: 18_104, payment_method: 'paypal', period_end: row!.current_period_end });
     expect(await count("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'payment.paid' AND actor_id = ?", user)).toBe(1);
     expect(outbound.emails.map((e) => e.subject)).toEqual(['Your Tibay PH Premium is active']);
     expect(await plan(user)).toBe('premium');
@@ -167,7 +167,7 @@ describe('successful payment', () => {
     const days = (row!.current_period_end - Date.now()) / DAY;
     expect(days).toBeGreaterThan(364 + GRACE_DAYS);
     expect(days).toBeLessThan(366 + GRACE_DAYS);
-    expect(row).toMatchObject({ interval: 'annual', price_amount: 399_000 });
+    expect(row).toMatchObject({ interval: 'annual', price_amount: 199_000 });
   });
 });
 
@@ -209,7 +209,7 @@ describe('payment integrity checks', () => {
     const user = await buyer();
     const sub = paypalSubscription(user);
     sub.billing_info!.last_payment!.amount!.currency_code = 'USD';
-    await webhook(saleEvent('WH-usd', sale(sub, { amount: { total: '399.00', currency: 'USD' } })));
+    await webhook(saleEvent('WH-usd', sale(sub, { amount: { total: '199.00', currency: 'USD' } })));
     expect(await plan(user)).toBe('free');
     expect((await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'payment.rejected' AND target_id = ?", sub.id))?.metadata).toContain('currency_mismatch');
   });
@@ -248,11 +248,11 @@ describe('renewal, cancellation, expiry and downgrade', () => {
     const before = await subscription(user);
 
     sub.billing_info!.failed_payments_count = 1;
-    sub.billing_info!.last_failed_payment = { amount: { currency_code: 'PHP', value: '399.00' }, time: new Date().toISOString(), reason_code: 'PAYMENT_DENIED' };
+    sub.billing_info!.last_failed_payment = { amount: { currency_code: 'PHP', value: '199.00' }, time: new Date().toISOString(), reason_code: 'PAYMENT_DENIED' };
     expect((await webhook(subscriptionEvent('WH-failed', 'PAYMENT.FAILED', sub))).status).toBe(200);
 
     expect((await subscription(user))!.current_period_end).toBe(before!.current_period_end);
-    expect(await one("SELECT status, amount, failure_reason FROM payments WHERE user_id = ? AND status = 'failed'", user)).toEqual({ status: 'failed', amount: 39_900, failure_reason: 'PAYMENT_DENIED' });
+    expect(await one("SELECT status, amount, failure_reason FROM payments WHERE user_id = ? AND status = 'failed'", user)).toEqual({ status: 'failed', amount: 19_900, failure_reason: 'PAYMENT_DENIED' });
   });
 
   it('restores Premium when PayPal’s retry succeeds after the account lapsed', async () => {
@@ -351,11 +351,11 @@ describe('refunds', () => {
     await webhook(saleEvent('WH-to-refund', charge));
     expect(await plan(user)).toBe('premium');
 
-    const refund = { id: 'REFUND1', sale_id: charge.id, amount: { total: '399.00', currency: 'PHP' } };
+    const refund = { id: 'REFUND1', sale_id: charge.id, amount: { total: '199.00', currency: 'PHP' } };
     await webhook(paypalWebhook({ id: 'WH-refund', type: 'PAYMENT.SALE.REFUNDED', resource: refund }));
     await webhook(paypalWebhook({ id: 'WH-refund', type: 'PAYMENT.SALE.REFUNDED', resource: refund })); // redelivery
 
-    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'refunded', refunded_amount: 39_900 });
+    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'refunded', refunded_amount: 19_900 });
     expect(await subscription(user)).toMatchObject({ status: 'revoked', provider_subscription_id: null });
     expect(outbound.paypalCancelled).toEqual([sub.id]);
     expect(await plan(user)).toBe('free');
@@ -500,10 +500,10 @@ describe('Tibay PH ending Premium also ends the PayPal charges', () => {
     const sub = paypalSubscription(user);
     const charge = sale(sub);
     await webhook(saleEvent('WH-twice-refunded', charge));
-    const refund = { id: 'REFUND-TWICE', sale_id: charge.id, amount: { total: '200.00', currency: 'PHP' } };
+    const refund = { id: 'REFUND-TWICE', sale_id: charge.id, amount: { total: '100.00', currency: 'PHP' } };
     await Promise.all([recordPaypalRefund(refund), recordPaypalRefund(refund)]);
     await recordPaypalRefund(refund);
-    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', refunded_amount: 20_000 });
+    expect(await one('SELECT status, refunded_amount FROM payments WHERE provider_payment_id = ?', charge.id)).toEqual({ status: 'paid', refunded_amount: 10_000 });
     expect(await plan(user)).toBe('premium');
   });
 });
