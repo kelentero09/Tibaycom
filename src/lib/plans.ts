@@ -12,8 +12,6 @@ const limitsSchema = z.object({
   quotationsPerMonth: z.number().int().min(0).max(100000).nullable(),
   /** Timeline entries in ONE project. `null` = unlimited. Defaults keep older stored configs valid. */
   updatesPerProject: z.number().int().min(0).max(500).nullable().default(3),
-  /** Community posts per day (Manila time). `null` = unlimited. */
-  postsPerDay: z.number().int().min(0).max(1000).nullable().default(3),
   customQuotationBranding: z.boolean(),
   quotationHistory: z.boolean(),
   customCoverPhoto: z.boolean(),
@@ -42,9 +40,9 @@ export const DEFAULT_PLAN_CONFIG: PlanConfig = {
     free: {
       projects: 3,
       photosPerProject: 2,
-      quotationsPerMonth: 3,
+      // Unlimited on Free: every quotation a client opens carries the "Made with Tibay PH" line, which is how new builders hear of the site.
+      quotationsPerMonth: null,
       updatesPerProject: 3,
-      postsPerDay: 3,
       customQuotationBranding: false,
       quotationHistory: false,
       customCoverPhoto: false,
@@ -55,7 +53,6 @@ export const DEFAULT_PLAN_CONFIG: PlanConfig = {
       photosPerProject: 10,
       quotationsPerMonth: null,
       updatesPerProject: null,
-      postsPerDay: null,
       customQuotationBranding: true,
       quotationHistory: true,
       customCoverPhoto: true,
@@ -68,11 +65,6 @@ export const DEFAULT_PLAN_CONFIG: PlanConfig = {
 /** "Unlimited" or the number, for display. */
 export const formatQuota = (value: number | null) => (value === null ? 'Unlimited' : String(value));
 /** Upload constraints shared by client (pre-compression target) and server (hard validation). */
-/** Spam guard for comments; the same for every plan. */
-export const COMMENTS_PER_DAY = 30;
-/** Photos attached to one community post. */
-export const PHOTOS_PER_POST = 4;
-
 export const IMAGE_RULES = {
   maxBytes: 1_500_000,
   maxDimension: 1920,

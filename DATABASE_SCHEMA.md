@@ -24,6 +24,8 @@ Conventions:
 ### `profiles` — one per user
 `user_id` (unique → user), `username` (unique, the `/p/username` slug), `business_name`, `bio`, `services` (JSON string[]), `years_experience`, `province`, `city`, `service_areas` (JSON string[] of provinces), `phone`, `contact_email` (never shown publicly), `facebook_url`, `messenger_url`, `avatar_key`, `logo_key`, `cover_key` (R2 keys), `intent` (`seeking_clients` \| `hiring` \| `seeking_work` \| `seeking_contractor`; homeowners — `seeking_contractor` — need no profession and are never listed in the directory), `is_published` (owner-controlled), `status` (`active` \| `suspended`, admin-controlled).
 
+Added in migration 0008: `license_type` (`''` \| `pcab` \| `prc`), `license_number`, `license_verified_at` (set by an admin with `profile.verify_license`; cleared automatically when the member changes the number — the number is public only while verified), `email_updates` (opt-out for the reminder and monthly summary emails), `nudge_sent_at` (the one-time "finish your page" reminder) and `last_digest_period` (`YYYY-MM` the monthly summary was last handled for). See `src/server/lifecycle.ts`.
+
 Indexes: `(province, city)`, `(status, is_published, updated_at)` for directory listing.
 
 ### `profile_professions`, `profile_specializations`
@@ -45,18 +47,10 @@ The project timeline: `project_id` → projects, `profile_id` → profiles, `dat
 
 `share_token` (unique, nullable) holds the token of the read-only client link; `NULL` means the quotation is not shared.
 
+`view_count`, `first_viewed_at`, `last_viewed_at` record opens of the client link by anyone but the owner (reset when a new link is issued; the owner is emailed on the first open). `accepted_at` and `accepted_name` are set when the client presses Accept on the link (`POST /api/q/<token>/accept`, first acceptance wins, refused after `valid_until`) and cleared when the owner edits the quotation.
+
 ### `usage_counters`
-Primary key `(user_id, period, kind)`; `period` is `YYYY-MM` in Asia/Manila; `kind` is `quotation` (period `YYYY-MM`) or `post` / `comment` (period `YYYY-MM-DD`, Manila). Incremented by `consumeQuota()` with a conditional upsert that only succeeds below the plan limit (unconditional when the plan is unlimited — the counter also numbers the quotation).
-
-## Community
-
-| Table | Purpose |
-|---|---|
-| `posts` | `profile_id`, `kind` (`update` \| `showcase` \| `looking_for_work` \| `hiring` \| `looking_for_contractor`), `body`, optional `project_id`, `province`, `city`, denormalised `heart_count` / `comment_count`, `status` (`active` \| `hidden`, admin-controlled). |
-| `post_photos` | Up to 4 R2 images per post. |
-| `post_hearts` | Primary key `(post_id, user_id)`: one heart per member per post. |
-| `post_comments` | Flat comments: `post_id`, `profile_id`, `body`, `status`. |
-| `notifications` | `user_id`, `type` (`heart` \| `comment`), `actor_profile_id`, `post_id`, `read_at`. Read on page load (no realtime). |
+Primary key `(user_id, period, kind)`; `period` is `YYYY-MM` in Asia/Manila; `kind` is `quotation`. Incremented by `consumeQuota()` with a conditional upsert that only succeeds below the plan limit (unconditional when the plan is unlimited — the counter also numbers the quotation).
 
 ## Billing
 
@@ -77,7 +71,7 @@ Primary key `(user_id, period, kind)`; `period` is `YYYY-MM` in Asia/Manila; `ki
 | `inquiry_messages` | Replies in a request conversation: `inquiry_id`, `sender` (`pro` \| `client`), `body`. Capped at 100 per conversation. |
 | `alerts` | One row per kind of operational problem: `kind` (PK), `last_message`, `count`, `pending_count`, `first_seen_at`, `last_seen_at`, `last_notified_at` (drives the one-per-hour throttle). |
 | `reviews` | Star ratings: `profile_id` (the professional), `author_user_id`, `rating` (1–5), `body`, `verified` (author had sent a signed-in quotation request), `owner_reply`, `owner_reply_at`, `status` (`active` \| `hidden`). Unique `(profile_id, author_user_id)`: one review per member, editing replaces it. Hidden reviews and reviews by banned members do not count toward ratings. |
-| `reports` | Reports against a profile, or (with `post_id` / `comment_id` / `review_id`) against community content or a review: `reason`, `details`, `reporter_email`, `status` (`open` \| `resolved` \| `dismissed`), `resolved_by`, `resolved_at`. |
+| `reports` | Reports against a profile, or (with `review_id`) against a review: `reason`, `details`, `reporter_email`, `status` (`open` \| `resolved` \| `dismissed`), `resolved_by`, `resolved_at`. |
 | `audit_logs` | Append-only trail: `actor_id`, `actor_type` (`admin` \| `user` \| `system`), `action` (e.g. `admin.user.ban`, `payment.paid`, `webhook.signature_invalid`), `target_type`, `target_id`, `metadata` (JSON), `ip`. |
 | `settings` | Key/value JSON: `plans` (pricing + limits override), `r2_cleanup_cursor`. |
 

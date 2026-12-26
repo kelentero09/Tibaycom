@@ -1,6 +1,6 @@
 // DEVELOPMENT-ONLY demo content for the LOCAL database and image bucket used by `pnpm dev`.
 //
-//   pnpm db:seed:demo            add (or refresh) demo members, photos, projects, posts, reviews and requests
+//   pnpm db:seed:demo            add (or refresh) demo members, photos, projects, reviews and requests
 //   pnpm db:seed:demo --remove   remove everything this script added
 //
 // Unlike `pnpm db:seed` it never deletes your own data: every row it creates has an id starting with `demo_`
@@ -12,7 +12,7 @@
 // In production mode the sample accounts cannot be signed in to, no phone numbers are published, real members'
 // profiles are never touched, and and no private requests are created. Sample reviews are included, none marked verified.
 // Photos are freely licensed images from Wikimedia Commons, downloaded once into .wrangler/demo-images/. The
-// project and post photos are the reviewed, Philippines-only list in scripts/demo-images.json (with licence and author).
+// project photos are the reviewed, Philippines-only list in scripts/demo-images.json (with licence and author).
 import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { getPlatformProxy } from 'wrangler';
@@ -45,7 +45,7 @@ const day = (msAgo) => new Date(now - msAgo).toISOString().slice(0, 10);
 /* ------------------------------------------------------------------ */
 /* Images                                                              */
 /* ------------------------------------------------------------------ */
-/** The reviewed project/post photos: { set: [{ title, license, artist }] } — Commons file titles. */
+/** The reviewed project photos: { set: [{ title, license, artist }] } — Commons file titles. */
 const CURATED = JSON.parse(readFileSync(new URL('./demo-images.json', import.meta.url), 'utf8'));
 const IMAGE_SETS = {
   cover: [
@@ -57,7 +57,7 @@ const IMAGE_SETS = {
     'pipe wrench', 'welding helmet', 'hand saw', 'paint roller', 'pliers tool', 'screwdriver set', 'angle grinder', 'circular saw', 'safety vest construction', 'work gloves', 'wheelbarrow', 'ladder tool', 'chisel tool',
   ],
 };
-/** How many photos each set should hold. Houses and construction sites are used by the most members and posts. */
+/** How many photos each set should hold. Houses and construction sites are used by the most members. */
 const TARGET = { cover: 36, logo: 64 };
 const DEFAULT_TARGET = 30;
 const PER_QUERY = { logo: 4, cover: 4 };
@@ -101,7 +101,7 @@ async function download(url, file) {
 /** Downloads each image set once; later runs reuse the files. A set that is too small is downloaded again in full. */
 async function ensureImages() {
   mkdirSync(IMAGE_DIR, { recursive: true });
-  // Project and post photos: only the files listed in scripts/demo-images.json. Every one was picked by eye from
+  // Project photos: only the files listed in scripts/demo-images.json. Every one was picked by eye from
   // Wikimedia Commons categories of Philippine houses, building sites and trades, so nothing foreign or off-topic
   // gets in. A trade with no entry there (for example bathrooms) borrows from the other sets.
   for (const [set, entries] of Object.entries(CURATED)) {
@@ -170,7 +170,7 @@ const repeats = { work: 0 };
 const cursor = new Map();
 const WORK_FALLBACK = ['construction', 'house', 'masonry', 'steel', 'carpentry', 'roof', 'landscape', 'tiles', 'paint', 'glass', 'interior', 'electrical', 'plumbing', 'aircon', 'solar'];
 /**
- * A photo of the set that has not been used yet. When the set runs out, project/post photos take an unused photo
+ * A photo of the set that has not been used yet. When the set runs out, project photos take an unused photo
  * from another work set; only when every set is used up does a photo repeat (counted in `repeats`).
  */
 function nextImage(set) {
@@ -383,86 +383,6 @@ const OWNER_REPLIES = [
   'Thank you! It was a pleasure working with you and your family.',
 ];
 
-const POSTS = {
-  update: [
-    'Day 45 on site: second-floor slab poured this morning. Salamat sa crew for the 5 AM start! 💪',
-    'Roof framing done for our project in {city}. Next week: roofing sheets and gutters.',
-    'Rebar inspection passed today. Concrete pouring scheduled for Saturday.',
-    'Tiling the master bathroom today — 60x120 large-format tiles, fully leveled.',
-    'Rainy week but we kept moving: interior plastering on the ground floor is about 80% done.',
-    'Turnover inspection with the owners tomorrow. Final cleaning today!',
-    'Footing excavation finished in {city}. Rebar cages go in tomorrow morning.',
-    'Ground-floor columns stripped today. Straight and clean — good job sa mga karpintero.',
-    'Electrical rough-in complete. Waiting for inspection before we close the ceiling.',
-    'Materials delivered: 600 bags of cement and 12 tons of rebar. Busy week ahead in {city}.',
-    'Waterproofing the roof deck today. Flood test for 48 hours starts tonight.',
-    'Windows installed on the second floor. The house finally looks like a home.',
-    'Septic tank and drainage lines done. Backfilling tomorrow.',
-    'Ceiling framing in progress. Lights and aircon lines already in place.',
-    'First coat of primer on the exterior walls. Colour goes on next week, weather permitting.',
-    'Site visit with the owners this morning in {city}. Everything on schedule.',
-  ],
-  showcase: [
-    'Finished! Two-storey home in {city}, turned over to a very happy family last week. 🏡',
-    'Before-and-after of a project we completed this month. Swipe through the photos!',
-    'Completed and turned over. Thank you to the owners for trusting our team.',
-    'Another one done in {province}. Clean lines, durable materials, on budget.',
-    'Proud of this one. Four months from groundbreaking to turnover in {city}.',
-    'Small lot, big result. Sharing photos of our latest project in {province}.',
-    'Tapos na! Thank you to the whole crew for the hard work on this project.',
-    'Final photos from a renovation in {city}. The owners moved back in last weekend.',
-    'From bare lot to finished home. One of our favourite projects this year.',
-    'Just completed in {city}. Simple design, solid workmanship.',
-    'Turnover day! Sharing a few photos with the owners’ permission.',
-    'A project we finished recently in {province}. Message us if you are planning something similar.',
-  ],
-  looking_for_work: [
-    'Mason with 8 years experience, available starting next week in {province}. CHB laying, plastering, tiles. Message me po.',
-    'Certified welder (SMAW NC II) looking for project-based work in {province}. Can travel nearby.',
-    'Carpenter available for cabinetry and finishing work. May sariling tools. 10+ years experience.',
-    'Licensed electrician, available for house wiring and panel installation around {city}.',
-    'Tile setter available this month in {city}. Floor, wall and large-format tiles.',
-    'Painter with own equipment, available for interior and exterior jobs in {province}.',
-    'Plumber available for repairs and new installations around {city}. Same-day visits for leaks.',
-    'Foreman with 12 years in residential projects, open for a new project in {province}.',
-    'Aircon technician available for installation and cleaning in {city}. Inverter and window type.',
-    'Roofer available for roof repair, gutters and new roofing in {province}.',
-    'Backhoe operator with TESDA NC II, available for excavation and hauling work near {city}.',
-    'Available po for finishing carpentry and ceiling works in {city}, starting any day.',
-  ],
-  hiring: [
-    'HIRING: 3 masons and 2 helpers for a residential project in {city}. 3-month project, daily rate + meals. Send a message!',
-    'We are looking for a licensed electrician for a 4-storey building in {city}. PRC license required.',
-    'Need 2 tile setters for a condo fit-out starting Monday in {city}. Experience with large tiles preferred.',
-    'HIRING: 4 carpenters for formworks in {city}. Six-month project with stay-in option.',
-    'Looking for a site foreman for a townhouse project in {province}. At least 5 years experience.',
-    'Need welders for steel truss fabrication in {city}. Two-month contract, start ASAP.',
-    'Hiring painters for a 40-unit housing project in {province}. Team applications welcome.',
-    'Looking for a plumber and 2 helpers for a 3-storey apartment in {city}.',
-    'HIRING: steelmen and masons for a warehouse project in {province}. Free lodging on site.',
-    'We need a safety officer (COSH) for a mid-rise project in {city}.',
-  ],
-  looking_for_contractor: [
-    'Looking for a contractor to build a 2-bedroom bungalow (about 80 sqm) in {city}. Lot is ready, budget around ₱2.5M. Please share your portfolio!',
-    'Need a reliable plumber in {city} — leaking pipes under the kitchen sink and low water pressure upstairs.',
-    'Planning a second-floor addition next year. Looking for an architect for plans and the building permit.',
-    'Looking for someone to repaint our 2-storey house exterior in {city} before the holidays. Recommendations welcome!',
-    'Any recommended roofer in {city}? Our roof leaks every time it rains hard.',
-    'We want to renovate our kitchen and one bathroom in {city}. Looking for quotations.',
-    'Looking for a contractor for a perimeter fence, about 60 linear metres, in {province}.',
-    'Need an electrician in {city} to check our panel board. Breakers keep tripping.',
-    'Planning to install solar at home in {province}. Who can do a site assessment?',
-    'Looking for an interior designer for a 36 sqm condo in {city}. Small budget, simple design.',
-    'Need a steel gate and window grills made for a new house in {city}.',
-    'Who can build a small 4-door apartment in {province}? Lot is 150 sqm.',
-  ],
-};
-const COMMENTS = [
-  'Ganda! 👏', 'How long did this take?', 'Interested po. Sent you a request.', 'Nice work, very clean finishing.', 'Available po ako, message sent.',
-  'What brand of tiles did you use?', 'Congrats sa team!', 'Pwede po makahingi ng quotation?', 'Galing! Keep it up.', 'Saan po location nito?', 'Following this project 👀', 'Solid! 🔥',
-  'Magkano po inabot lahat?', 'Linis ng gawa. 👍', 'Do you accept projects outside the city?', 'Ilang buwan po ang project na ito?', 'Sent you a message po.', 'Great progress!',
-  'Ang ganda ng finish.', 'Nice! What paint did you use?', 'Ingat sa site, team!', 'Pa-share po ng floor plan idea.', 'Maganda ang pagkakagawa.', 'Good luck sa project!',
-];
 const INQUIRIES = [
   'Good day! We are planning to build a 2-storey house on a 150 sqm lot. Can you send us a quotation and your available schedule?',
   'Hi po, magkano po ang estimate for a bathroom renovation (2x3 m)? Thank you.',
@@ -595,9 +515,9 @@ async function flush() {
 }
 
 async function removeDemo() {
-  const tables = ['reviews', 'notifications', 'post_comments', 'post_photos', 'posts', 'inquiry_messages', 'inquiries', 'project_updates', 'project_photos', 'projects', 'subscriptions'];
+  const tables = ['reviews', 'inquiry_messages', 'inquiries', 'project_updates', 'project_photos', 'projects', 'subscriptions'];
   for (const t of tables) run(`DELETE FROM ${t} WHERE id LIKE 'demo\\_%' ESCAPE '\\'`);
-  run(`DELETE FROM user WHERE id LIKE 'demo\\_%' ESCAPE '\\'`); // cascades to their profiles, posts, hearts, reviews…
+  run(`DELETE FROM user WHERE id LIKE 'demo\\_%' ESCAPE '\\'`); // cascades to their profiles, projects, reviews…
   for (const col of ['avatar_key', 'cover_key', 'logo_key']) run(`UPDATE profiles SET ${col} = NULL WHERE ${col} LIKE ?`, `%/${KEY_MARK}%`);
   await flush();
   let removed = 0;
@@ -828,31 +748,6 @@ try {
   }
   run(`UPDATE reviews SET owner_reply_at = created_at + 86400000 WHERE owner_reply IS NOT NULL AND id LIKE 'demo\\_%' ESCAPE '\\'`);
 
-  /* ---------------- Community posts, hearts, comments ---------------- */
-  const POST_COUNT = 100;
-  const authors = members.filter((m) => m.demo || m.seeded);
-  const kindFor = { seeking_clients: ['update', 'showcase', 'showcase', 'hiring'], seeking_work: ['looking_for_work'], hiring: ['hiring', 'update'], seeking_contractor: ['looking_for_contractor'] };
-  const posts = [];
-  for (let i = 0; i < POST_COUNT; i++) {
-    const author = i < 4 ? authors.filter((a) => a.premium && a.intent === 'seeking_clients')[i % 3] ?? pick(authors) : pick(authors);
-    const kind = pick(kindFor[author.intent]);
-    const created = i < 4 ? now - between(1, 40) * 3600_000 : now - between(1, 60) * DAY - between(0, 23) * 3600_000;
-    const project = kind === 'showcase' ? pick(projectsByProfile.get(author.profileId) ?? [null]) : null;
-    const body = pick(POSTS[kind]).replace('{city}', author.city.replace('City of ', '')).replace('{province}', author.province);
-    const id = demoId('post');
-    posts.push({ id, author, created });
-    insert('posts', { id, profile_id: author.profileId, kind, body, project_id: project?.id ?? null, province: author.province, city: author.city, heart_count: 0, comment_count: 0, status: 'active', created_at: created, updated_at: created });
-    const photoSet = { update: author.set ?? TRADE_SET[author.professions[0]]?.[0] ?? 'construction', showcase: author.set ?? TRADE_SET[author.professions[0]]?.[0] ?? 'house', hiring: 'construction', looking_for_work: TRADE_SET[author.professions[0]]?.[0] ?? 'construction', looking_for_contractor: 'house' }[kind];
-    const fromProject = kind === 'showcase' ? (projectPhotoBytes.get(project?.id) ?? []) : [];
-    const postImages = fromProject.length ? fromProject.map((bytes) => image('post', author.userId, photoSet, bytes)) : kind === 'showcase' || kind === 'update' ? [image('post', author.userId, photoSet)] : [];
-    postImages.filter(Boolean).forEach((img, p) => insert('post_photos', { id: demoId('pph'), post_id: id, profile_id: author.profileId, key: img.key, size_bytes: img.size, sort_order: p, created_at: created }));
-    const fans = shuffle(members.filter((m) => m.demo && m.userId !== author.userId)).slice(0, between(0, 14));
-    for (const fan of fans) insert('post_hearts', { post_id: id, user_id: fan.userId, created_at: created + between(1, 48) * 3600_000 }, 'INSERT OR IGNORE');
-    const commenters = shuffle(members.filter((m) => m.demo && m.userId !== author.userId)).slice(0, between(0, 4));
-    commenters.forEach((c, k) => insert('post_comments', { id: demoId('cmt'), post_id: id, profile_id: c.profileId, body: pick(COMMENTS), status: 'active', created_at: created + (k + 1) * between(1, 6) * 3600_000 }));
-  }
-  run(`UPDATE posts SET heart_count = (SELECT COUNT(*) FROM post_hearts h WHERE h.post_id = posts.id), comment_count = (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = posts.id AND c.status = 'active') WHERE id LIKE 'demo\\_%' ESCAPE '\\'`);
-
   /* ---------------- Write everything ---------------- */
   console.log(`Uploading ${uploads.length} images to the ${PROD ? 'production' : 'local'} bucket…`);
   for (let i = 0; i < uploads.length; i += 10) await Promise.all(uploads.slice(i, i + 10).map(([key, bytes]) => env.BUCKET.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } })));
@@ -860,10 +755,10 @@ try {
   await flush();
 
   const totals = (await all(`SELECT (SELECT COUNT(*) FROM user WHERE id LIKE 'demo\\_%' ESCAPE '\\') AS members, (SELECT COUNT(*) FROM projects) AS projects, (SELECT COUNT(*) FROM project_photos) AS photos,
-    (SELECT COUNT(*) FROM posts) AS posts, (SELECT COUNT(*) FROM reviews) AS reviews, (SELECT COUNT(*) FROM inquiries) AS requests`))[0];
+    (SELECT COUNT(*) FROM reviews) AS reviews, (SELECT COUNT(*) FROM inquiries) AS requests`))[0];
   console.log(`\nDemo data ready (${count} rows written).`);
-  console.log(`  ${uploads.length} images uploaded, ${new Set(uploads.map(([, bytes]) => bytes)).size} different files; project photos reused across different projects or posts: ${repeats.work} (a showcase post repeating its own project's photos is not counted)`);
-  console.log(`  ${totals.members} demo members · ${totals.projects} projects · ${totals.photos} project photos · ${totals.posts} posts · ${totals.reviews} reviews · ${totals.requests} requests`);
+  console.log(`  ${uploads.length} images uploaded, ${new Set(uploads.map(([, bytes]) => bytes)).size} different files; project photos reused across different projects: ${repeats.work}`);
+  console.log(`  ${totals.members} demo members · ${totals.projects} projects · ${totals.photos} project photos · ${totals.reviews} reviews · ${totals.requests} requests`);
   if (!PROD) console.log(`  Demo logins use the password "${DEV_PASSWORD}", e.g. lia-cruz@demo.tibay.test (homeowner), dakila-design-build@demo.tibay.test (Premium contractor).`);
   console.log(`  Remove it all with: ${PROD ? 'node scripts/seed-demo.mjs --production --remove' : 'pnpm db:seed:demo --remove'}`);
 } finally {

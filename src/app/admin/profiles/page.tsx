@@ -8,7 +8,7 @@ export default async function AdminProfilesPage({ searchParams }: { searchParams
   return (
     <AdminListPage
       title="Profiles"
-      description="Public professional profiles and their portfolio size. Open a profile to moderate its projects."
+      description="Public professional profiles and their portfolio size. Open a profile to moderate its projects or check its licence number."
       resource="profiles"
       searchParams={searchParams}
       searchPlaceholder="Search business name or username"
@@ -16,6 +16,8 @@ export default async function AdminProfilesPage({ searchParams }: { searchParams
         { value: 'active', label: 'Active' },
         { value: 'suspended', label: 'Suspended' },
         { value: 'hidden', label: 'Hidden by owner' },
+        { value: 'license_pending', label: 'Licence to check' },
+        { value: 'license_verified', label: 'Licence verified' },
       ]}
       columns={[
         { key: 'businessName', header: 'Business', href: '/admin/profiles/{id}' },
@@ -26,6 +28,7 @@ export default async function AdminProfilesPage({ searchParams }: { searchParams
         { key: 'photos', header: 'Photos', align: 'right' },
         { key: 'status', header: 'Status', type: 'badge', badges: { active: 'success', suspended: 'destructive' } },
         { key: 'isPublished', header: 'Published', type: 'boolean' },
+        { key: 'license', header: 'Licence', type: 'badge', badges: { 'to check': 'warning', verified: 'success' } },
         { key: 'createdAt', header: 'Created', type: 'date' },
       ]}
       actions={[

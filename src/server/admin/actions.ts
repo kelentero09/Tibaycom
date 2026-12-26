@@ -6,8 +6,8 @@ import { reportProblem } from '../alerts';
 import { audit } from '../audit';
 import type { SessionUser } from '../auth';
 import { stopPaypalBilling } from '../billing';
-import { getDb, newId, schema } from '../db';
-import { PLAN_SETTINGS_KEY } from '../entitlements';
+import { getDb, schema } from '../db';
+import { grantPremiumDays, PLAN_SETTINGS_KEY } from '../entitlements';
 import { ApiError } from '../http';
 import { deleteImages } from '../storage';
 
@@ -19,10 +19,9 @@ export const adminActionSchemas = {
   'user.unban': z.object({ userId: id }),
   'profile.suspend': z.object({ profileId: id }),
   'profile.restore': z.object({ profileId: id }),
+  'profile.verify_license': z.object({ profileId: id }),
+  'profile.unverify_license': z.object({ profileId: id }),
   'project.delete': z.object({ projectId: id }),
-  'post.hide': z.object({ postId: id }),
-  'post.restore': z.object({ postId: id }),
-  'comment.hide': z.object({ commentId: id }),
   'review.hide': z.object({ reviewId: id }),
   'review.restore': z.object({ reviewId: id }),
   'report.resolve': z.object({ reportId: id }),
@@ -88,6 +87,29 @@ const handlers: Handlers = {
     if (!updated.length) throw new ApiError(404, 'Profile not found.');
     return { targetType: 'profile', targetId: profileId };
   },
+  'profile.verify_license': async ({ profileId }) => {
+    const db = getDb();
+    const profile = await db
+      .select({ type: schema.profiles.licenseType, number: schema.profiles.licenseNumber })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.id, profileId))
+      .get();
+    if (!profile) throw new ApiError(404, 'Profile not found.');
+    if (!profile.type || !profile.number) throw new ApiError(409, 'This member has not entered a licence number.');
+    // Guarded on the number that was checked: if the member changed it in the meantime, nothing is verified.
+    const updated = await db
+      .update(schema.profiles)
+      .set({ licenseVerifiedAt: new Date() })
+      .where(and(eq(schema.profiles.id, profileId), eq(schema.profiles.licenseType, profile.type), eq(schema.profiles.licenseNumber, profile.number)))
+      .returning({ id: schema.profiles.id });
+    if (!updated.length) throw new ApiError(409, 'The licence number was changed just now. Reload and check it again.');
+    return { targetType: 'profile', targetId: profileId, metadata: { licenseType: profile.type, licenseNumber: profile.number } };
+  },
+  'profile.unverify_license': async ({ profileId }) => {
+    const updated = await getDb().update(schema.profiles).set({ licenseVerifiedAt: null }).where(eq(schema.profiles.id, profileId)).returning({ id: schema.profiles.id });
+    if (!updated.length) throw new ApiError(404, 'Profile not found.');
+    return { targetType: 'profile', targetId: profileId };
+  },
   'project.delete': async ({ projectId }) => {
     const db = getDb();
     const project = await db.select().from(schema.projects).where(eq(schema.projects.id, projectId)).get();
@@ -97,39 +119,14 @@ const handlers: Handlers = {
     await deleteImages(photos.map((p) => p.key));
     return { targetType: 'project', targetId: projectId, metadata: { title: project.title, profileId: project.profileId, photos: photos.length } };
   },
-  'post.hide': ({ postId }) => setPostStatus(postId, 'hidden'),
-  'post.restore': ({ postId }) => setPostStatus(postId, 'active'),
-  'comment.hide': async ({ commentId }) => {
-    const db = getDb();
-    const updated = await db
-      .update(schema.postComments)
-      .set({ status: 'hidden' })
-      .where(eq(schema.postComments.id, commentId))
-      .returning({ postId: schema.postComments.postId });
-    if (!updated.length) throw new ApiError(404, 'Comment not found.');
-    const postId = updated[0]!.postId;
-    await db.run(sql`UPDATE posts SET comment_count = (SELECT COUNT(*) FROM post_comments WHERE post_id = ${postId} AND status = 'active') WHERE id = ${postId}`);
-    return { targetType: 'comment', targetId: commentId, metadata: { postId } };
-  },
   'review.hide': ({ reviewId }) => setReviewStatus(reviewId, 'hidden'),
   'review.restore': ({ reviewId }) => setReviewStatus(reviewId, 'active'),
   'report.resolve': ({ reportId }, ctx) => closeReport(reportId, 'resolved', ctx),
   'report.dismiss': ({ reportId }, ctx) => closeReport(reportId, 'dismissed', ctx),
   'subscription.grant': async ({ userId, days }) => {
-    const db = getDb();
-    const now = Date.now();
-    const exists = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, userId)).get();
+    const exists = await getDb().select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, userId)).get();
     if (!exists) throw new ApiError(404, 'User not found.');
-    const addMs = days * 86_400_000;
-    // Complimentary time: price 0 for a brand-new subscription so MRR/ARR are not inflated; an existing paid plan keeps its price.
-    await db.run(sql`
-      INSERT INTO subscriptions (id, user_id, interval, status, price_amount, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at)
-      VALUES (${newId()}, ${userId}, 'monthly', 'active', 0, ${now}, ${now + addMs}, 0, ${now}, ${now})
-      ON CONFLICT(user_id) DO UPDATE SET
-        price_amount = CASE WHEN subscriptions.status = 'active' AND subscriptions.current_period_end > ${now} THEN subscriptions.price_amount ELSE 0 END,
-        current_period_start = CASE WHEN subscriptions.status = 'active' AND subscriptions.current_period_end > ${now} THEN subscriptions.current_period_start ELSE ${now} END,
-        current_period_end = MAX(${now}, CASE WHEN subscriptions.status = 'active' THEN subscriptions.current_period_end ELSE 0 END) + ${addMs},
-        status = 'active', reminder_sent_at = NULL, updated_at = ${now}`);
+    await grantPremiumDays(userId, days);
     return { targetType: 'user', targetId: userId, metadata: { days } };
   },
   'subscription.revoke': async ({ userId }) => {
@@ -164,12 +161,6 @@ const handlers: Handlers = {
     return { targetType: 'settings', targetId: PLAN_SETTINGS_KEY, metadata: { pricing: config.pricing } };
   },
 };
-
-async function setPostStatus(postId: string, status: 'active' | 'hidden') {
-  const updated = await getDb().update(schema.posts).set({ status, updatedAt: new Date() }).where(eq(schema.posts.id, postId)).returning({ id: schema.posts.id });
-  if (!updated.length) throw new ApiError(404, 'Post not found.');
-  return { targetType: 'post', targetId: postId };
-}
 
 async function setReviewStatus(reviewId: string, status: 'active' | 'hidden') {
   const updated = await getDb().update(schema.reviews).set({ status }).where(eq(schema.reviews.id, reviewId)).returning({ id: schema.reviews.id });

@@ -10,6 +10,7 @@ import type { QuotationBranding, QuotationDocument } from '@/lib/quotation-pdf';
 import { Button } from '../ui/button';
 import { ConfirmDialog, Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { Alert } from '../ui/misc';
+import { promptUpgrade } from '../upgrade-prompt';
 
 type PdfProps = { quotation: QuotationDocument; branding: QuotationBranding };
 const fileName = (q: QuotationDocument) => `${q.number}-${q.clientName.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.pdf`;
@@ -171,7 +172,7 @@ function ShareLinkDialog({ id, siteUrl, initialToken, quotation, businessName }:
           </div>
         ) : (
           <div className="grid gap-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">Creating a link does not use your monthly quotation quota. You can switch it off at any time, which makes the old link stop working.</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">Your client opens the quotation in their browser. You can switch the link off at any time, which makes the old link stop working.</p>
             <Button variant="accent" size="lg" loading={busy} onClick={() => void setSharing(true)}>
               <Link2 aria-hidden /> Create link
             </Button>
@@ -182,9 +183,10 @@ function ShareLinkDialog({ id, siteUrl, initialToken, quotation, businessName }:
   );
 }
 
-type Props = PdfProps & { id: string; siteUrl: string; shareToken: string | null };
+/** `readOnly`: an older quotation a Free member may still read because it is with a client. Editing and reusing it is Premium. */
+type Props = PdfProps & { id: string; siteUrl: string; shareToken: string | null; readOnly?: boolean };
 
-export function QuotationActions({ id, quotation, branding, siteUrl, shareToken }: Props) {
+export function QuotationActions({ id, quotation, branding, siteUrl, shareToken, readOnly = false }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -217,18 +219,31 @@ export function QuotationActions({ id, quotation, branding, siteUrl, shareToken 
     <div className="flex flex-wrap gap-2" data-no-print>
       <PdfButtons quotation={quotation} branding={branding} />
       <ShareLinkDialog id={id} siteUrl={siteUrl} initialToken={shareToken} quotation={quotation} businessName={branding.businessName} />
-      <Button asChild variant="outline">
-        <Link href={`/quotations/${id}/edit`}>
-          <Pencil aria-hidden /> Edit
-        </Link>
-      </Button>
-      <Button variant="outline" loading={busy === 'duplicate'} onClick={() => void duplicate()}>
-        <Copy aria-hidden /> Duplicate
-      </Button>
+      {readOnly ? (
+        <>
+          <Button variant="outline" onClick={() => promptUpgrade('history')}>
+            <Pencil aria-hidden /> Edit
+          </Button>
+          <Button variant="outline" onClick={() => promptUpgrade('history')}>
+            <Copy aria-hidden /> Duplicate
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button asChild variant="outline">
+            <Link href={`/quotations/${id}/edit`}>
+              <Pencil aria-hidden /> Edit
+            </Link>
+          </Button>
+          <Button variant="outline" loading={busy === 'duplicate'} onClick={() => void duplicate()}>
+            <Copy aria-hidden /> Duplicate
+          </Button>
+        </>
+      )}
       <Button variant="ghost" className="text-destructive" onClick={() => setConfirm(true)}>
         <Trash2 aria-hidden /> Delete
       </Button>
-      <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Delete this quotation?" description={`${quotation.number} for ${quotation.clientName} will be permanently deleted${shareToken ? ' and its client link will stop working' : ''}. This does not restore your monthly quota.`} confirmLabel="Delete quotation" loading={busy === 'delete'} onConfirm={remove} />
+      <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Delete this quotation?" description={`${quotation.number} for ${quotation.clientName} will be permanently deleted${shareToken ? ' and its client link will stop working' : ''}.`} confirmLabel="Delete quotation" loading={busy === 'delete'} onConfirm={remove} />
     </div>
   );
 }

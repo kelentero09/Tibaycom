@@ -139,16 +139,17 @@ describe('plan limits cannot be bypassed', () => {
     expect(await count("SELECT COUNT(*) AS n FROM projects WHERE profile_id = 'profile-carol'")).toBe(3);
   });
 
-  it('caps Free at 3 quotations per month, even under concurrent requests, and deleting does not refund quota', async () => {
+  it('gives Free unlimited quotations, numbered uniquely under concurrent requests', async () => {
     const results = await Promise.all(Array.from({ length: 8 }, () => call(createQuotationRoute, { as: 'carol', body: quotation })));
-    const ok = results.filter((r) => r.status === 200);
-    expect(ok).toHaveLength(3);
-    expect(results.filter((r) => r.status === 402)).toHaveLength(5);
-    expect(new Set(ok.map((r) => r.data.number)).size).toBe(3);
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    expect(new Set(results.map((r) => r.data.number)).size).toBe(8);
 
-    await call(deleteQuotationRoute, { as: 'carol', method: 'DELETE', params: { id: String(ok[0]!.data.id) } });
-    expect((await call(createQuotationRoute, { as: 'carol', body: quotation })).status).toBe(402);
-    expect((await call(duplicateQuotationRoute, { as: 'carol', params: { id: String(ok[1]!.data.id) } })).status).toBe(402);
+    // A deleted quotation never frees its number: the next one continues the sequence.
+    await call(deleteQuotationRoute, { as: 'carol', method: 'DELETE', params: { id: String(results[0]!.data.id) } });
+    const next = await call(createQuotationRoute, { as: 'carol', body: quotation });
+    expect(next.status).toBe(200);
+    expect(results.map((r) => r.data.number)).not.toContain(next.data.number);
+    expect((await call(duplicateQuotationRoute, { as: 'carol', params: { id: String(results[1]!.data.id) } })).status).toBe(200);
   });
 
   it('caps Free at 2 photos per project, even under concurrent uploads', async () => {

@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { eq, sql } from 'drizzle-orm';
 import { DEFAULT_PLAN_CONFIG, planConfigSchema, type PlanConfig, type PlanId, type PlanLimits } from '@/lib/plans';
-import { getDb, schema } from './db';
+import { getDb, newId, schema } from './db';
 
 export const PLAN_SETTINGS_KEY = 'plans';
 
@@ -31,6 +31,22 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
   return { plan, limits: config.limits[plan], subscription: subscription ?? null };
 }
 
+/**
+ * Adds complimentary Premium time (an administrator's grant, or the thank-you for an invited builder).
+ * Price 0 for a brand-new subscription so MRR/ARR are not inflated; a running paid plan keeps its price and is extended.
+ */
+export async function grantPremiumDays(userId: string, days: number, now = Date.now()) {
+  const addMs = days * 86_400_000;
+  await getDb().run(sql`
+    INSERT INTO subscriptions (id, user_id, interval, status, price_amount, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at)
+    VALUES (${newId()}, ${userId}, 'monthly', 'active', 0, ${now}, ${now + addMs}, 0, ${now}, ${now})
+    ON CONFLICT(user_id) DO UPDATE SET
+      price_amount = CASE WHEN subscriptions.status = 'active' AND subscriptions.current_period_end > ${now} THEN subscriptions.price_amount ELSE 0 END,
+      current_period_start = CASE WHEN subscriptions.status = 'active' AND subscriptions.current_period_end > ${now} THEN subscriptions.current_period_start ELSE ${now} END,
+      current_period_end = MAX(${now}, CASE WHEN subscriptions.status = 'active' THEN subscriptions.current_period_end ELSE 0 END) + ${addMs},
+      status = 'active', reminder_sent_at = NULL, updated_at = ${now}`);
+}
+
 /** Current usage period (YYYY-MM) in Philippine time. */
 export function currentPeriod(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit' }).format(now).slice(0, 7);
@@ -52,7 +68,7 @@ export function currentDay(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-export type QuotaKind = 'quotation' | 'post' | 'comment';
+export type QuotaKind = 'quotation';
 
 /**
  * Atomically consumes one unit of a usage counter. Returns the new count, or null when the limit is reached.

@@ -1,7 +1,7 @@
 'use client';
 
 import { Hammer, HardHat, House, Users } from 'lucide-react';
-import { INTENT_INFO, INTENTS, type Intent } from '@/lib/community';
+import { INTENT_INFO, INTENTS, type Intent } from '@/lib/vocabulary';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<Intent, React.ComponentType<{ className?: string }>> = {

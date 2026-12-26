@@ -4,7 +4,6 @@ import { Logo } from '@/components/site-shell';
 
 const links = [
   { href: '/directory', label: 'Find professionals' },
-  { href: '/community', label: 'Community' },
   { href: '/pricing', label: 'Pricing' },
 ];
 

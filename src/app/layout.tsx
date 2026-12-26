@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { Toaster } from 'sonner';
+import { AttributionCapture } from '@/components/attribution-capture';
 import { getLocale } from '@/server/locale';
 
 // Every page reads request-scoped Cloudflare bindings, so nothing is prerendered at build time.
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale === 'fil' ? 'fil-PH' : 'en-PH'} className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body className="flex min-h-dvh flex-col">
         {children}
+        <AttributionCapture />
         <Toaster position="top-center" richColors closeButton toastOptions={{ className: 'shadow-lift' }} />
       </body>
     </html>

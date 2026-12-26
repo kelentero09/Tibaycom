@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { BadgeCheck, MessageSquareQuote } from 'lucide-react';
-import { timeAgo } from '@/lib/community';
+import { timeAgo } from '@/lib/vocabulary';
 import type { ReviewItem, ReviewSummary } from '@/server/reviews';
 import { imageUrl } from '@/server/storage';
 import { Button } from '../ui/button';
@@ -26,9 +26,8 @@ export function ReviewsSection({ username, businessName, summary, reviews, viewe
   const interactive = !viewer.preview;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-      {/* On wide screens the summary follows the reader down the list, parked under the site header and the section tabs. */}
-      <div className="grid content-start gap-3 rounded-xl border bg-background p-5 shadow-card lg:sticky lg:top-[calc(var(--header-h)+4rem)] lg:self-start">
+    <div className="grid grid-cols-1 gap-6">
+      <div className="grid content-start gap-3 sm:max-w-sm">
         {summary.count ? (
           <>
             <p className="flex items-baseline gap-1.5">
@@ -77,7 +76,7 @@ export function ReviewsSection({ username, businessName, summary, reviews, viewe
             description={viewer.isOwner ? 'Ask your past clients to review you — share your page link with them after a job.' : `Be the first to review ${businessName}.`}
           />
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid divide-y border-t">
             {reviews.map((r) => {
               const avatar = imageUrl(r.authorAvatarKey);
               const name = r.authorUsername ? (
@@ -88,7 +87,7 @@ export function ReviewsSection({ username, businessName, summary, reviews, viewe
                 <span className="font-semibold">{r.authorName}</span>
               );
               return (
-                <li key={r.id} id={`review-${r.id}`} className="grid gap-3 rounded-xl border bg-background p-4 shadow-card">
+                <li key={r.id} id={`review-${r.id}`} className="grid gap-3 py-5">
                   <div className="flex items-start gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-semibold text-muted-foreground">
                       {/* eslint-disable-next-line @next/next/no-img-element */}

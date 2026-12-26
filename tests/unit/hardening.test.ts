@@ -17,7 +17,7 @@ describe('share-link tokens never reach logs or alerts', () => {
 
 describe('where someone lands after signing in', () => {
   it('accepts only same-site paths', () => {
-    for (const next of ['/p/santos-architects', '/pricing', '/community/abc?x=1']) expect(isSafeNext(next)).toBe(true);
+    for (const next of ['/p/santos-architects', '/pricing', '/directory?x=1']) expect(isSafeNext(next)).toBe(true);
     for (const next of ['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)', '', undefined, null]) expect(isSafeNext(next)).toBe(false);
   });
   it('falls back to onboarding, which forwards members who already have a profile', () => {

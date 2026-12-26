@@ -7,7 +7,9 @@ import { PublicQuotationActions } from '@/components/quotations/quotation-action
 import { QuotationDocumentView } from '@/components/quotations/quotation-document';
 import { StatBeacon } from '@/components/stat-beacon';
 import { Button } from '@/components/ui/button';
-import { getSharedQuotation } from '@/server/quotations';
+import { AcceptQuotation } from '@/components/quotations/accept-quotation';
+import { joinLink } from '@/lib/attribution';
+import { getSharedQuotation, isQuotationExpired } from '@/server/quotations';
 import { brandingFor, toDocument } from '../../(site)/quotations/shared';
 
 type Props = { params: Promise<{ token: string }> };
@@ -31,6 +33,8 @@ export default async function SharedQuotationPage({ params }: Props) {
   const branding = brandingFor(profile, entitlements, accountEmail);
   const document = toDocument(row);
   const telHref = profile.phone ? `tel:${profile.phone.replace(/[^+\d]/g, '')}` : null;
+  // The page sends no referrer, so the builder who sent this quotation is credited through the link itself.
+  const joinHref = joinLink(profile.username, 'quotation');
 
   return (
     <main id="main" className="flex-1 bg-subtle/60">
@@ -53,15 +57,30 @@ export default async function SharedQuotationPage({ params }: Props) {
         </div>
         <PublicQuotationActions quotation={document} branding={branding} />
         <QuotationDocumentView document={document} branding={branding} />
+        <AcceptQuotation
+          token={token}
+          businessName={profile.businessName}
+          defaultName={row.clientName}
+          expired={isQuotationExpired(row.validUntil)}
+          initial={row.acceptedAt ? { acceptedAt: row.acceptedAt.getTime(), acceptedName: row.acceptedName } : null}
+        />
         {branding.showPlatformFooter && (
           <p className="text-center text-sm text-muted-foreground" data-no-print>
             Made with{' '}
-            <Link href="/" className="font-medium text-foreground underline-offset-4 hover:underline">
+            <Link href={joinHref} className="font-medium text-foreground underline-offset-4 hover:underline">
               Tibay PH
             </Link>{' '}
             — quotations and profiles for Filipino builders.
           </p>
         )}
+        {/* Shown on every plan: the person reading a quotation is often in the trade themselves. */}
+        <p className="text-center text-sm text-muted-foreground" data-no-print>
+          Are you a builder?{' '}
+          <Link href={joinHref} className="font-medium text-foreground underline-offset-4 hover:underline">
+            Make quotations like this for free
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );

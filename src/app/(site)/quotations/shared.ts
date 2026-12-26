@@ -30,9 +30,9 @@ export function brandingFor(profile: ProfileRow, entitlements: Entitlements, acc
 }
 
 /** Loads a quotation for a page; plan-locked history goes to the upgrade page, anything else is a 404. */
-export async function loadQuotationOr404(userId: string, id: string) {
+export async function loadQuotationOr404(userId: string, id: string, options: { forView?: boolean } = {}) {
   try {
-    return await getQuotation(userId, id);
+    return await getQuotation(userId, id, options);
   } catch (error) {
     if (error instanceof ApiError && error.status === 402) redirect('/account/subscription?reason=history');
     return null;

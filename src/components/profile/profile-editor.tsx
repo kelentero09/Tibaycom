@@ -4,9 +4,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api-client';
-import { isProfessionalIntent } from '@/lib/community';
+import { isProfessionalIntent } from '@/lib/vocabulary';
 import { MAX_SPECIALIZATIONS, specializationsFor } from '@/lib/professions';
-import type { ProfileUpdateInput } from '@/lib/validation';
+import { LICENSE_LABELS, type LicenseType, type ProfileUpdateInput } from '@/lib/validation';
 import { IntentPicker } from '../intent-picker';
 import { ChipSelect, LocationFields, useLocations } from '../location-fields';
 import { ProfessionPicker } from '../profession-picker';
@@ -21,7 +21,7 @@ export type EditableProfile = ProfileUpdateInput;
  * The profile form. It has no button of its own: “Edit profile” in the account menu links to the member’s page with
  * `?edit=1`, the page mounts this, and closing it takes the marker back out of the address.
  */
-export function ProfileEditor({ initial }: { initial: EditableProfile }) {
+export function ProfileEditor({ initial, licenseVerified = false }: { initial: EditableProfile; licenseVerified?: boolean }) {
   const router = useRouter();
   const locations = useLocations();
   const pathname = usePathname();
@@ -45,7 +45,7 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
     setError(null);
     const services = servicesText.split('\n').map((s) => s.trim()).filter(Boolean);
     try {
-      await api('/api/profile', { method: 'PATCH', body: { ...form, services: professional ? services : [], professions: professional ? form.professions : [], specializations: form.specializations.filter((s) => availableSpecs.includes(s)) } });
+      await api('/api/profile', { method: 'PATCH', body: { ...form, ...(professional ? {} : { licenseType: '', licenseNumber: '' }), services: professional ? services : [], professions: professional ? form.professions : [], specializations: form.specializations.filter((s) => availableSpecs.includes(s)) } });
       toast.success('Profile updated');
       close();
       router.refresh();
@@ -81,7 +81,7 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
             <Input id="pe-years" type="number" min={0} max={70} inputMode="numeric" value={form.yearsExperience ?? ''} onChange={(e) => set('yearsExperience', e.target.value === '' ? null : Math.max(0, Math.min(70, Math.trunc(Number(e.target.value)))))} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <LocationFields idPrefix="pe" province={form.province} city={form.city} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
+            <LocationFields searchable className="sm:col-span-2" idPrefix="pe" province={form.province} city={form.city} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
           </div>
           <Field label="Service coverage" htmlFor="pe-areas" hint="Other provinces where you accept projects (up to 15).">
             <Select
@@ -121,6 +121,38 @@ export function ProfileEditor({ initial }: { initial: EditableProfile }) {
               <Input id="pe-msgr" type="url" value={form.messengerUrl} placeholder="https://m.me/yourpage" onChange={(e) => set('messengerUrl', e.target.value)} />
             </Field>
           </div>
+          {professional && (
+            <fieldset className="grid gap-3 rounded-md border p-3">
+              <legend className="px-1 text-sm font-medium">Licence (optional)</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Licence type" htmlFor="pe-lic-type">
+                  <Select id="pe-lic-type" value={form.licenseType} onChange={(e) => setForm((f) => ({ ...f, licenseType: e.target.value as LicenseType, licenseNumber: e.target.value ? f.licenseNumber : '' }))}>
+                    <option value="">None</option>
+                    {Object.entries(LICENSE_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Licence number" htmlFor="pe-lic-no">
+                  <Input id="pe-lic-no" value={form.licenseNumber} maxLength={40} disabled={!form.licenseType} autoCapitalize="characters" spellCheck={false} onChange={(e) => set('licenseNumber', e.target.value)} />
+                </Field>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {licenseVerified && form.licenseType === initial.licenseType && form.licenseNumber === initial.licenseNumber
+                  ? 'This licence is verified and shown on your page. Changing the number removes the badge until we check the new one.'
+                  : 'Tibay PH checks the number against the public register. Once it is confirmed, your page and directory listing show a “Verified licence” badge. The number is not shown publicly before that.'}
+              </p>
+            </fieldset>
+          )}
+          <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={form.emailUpdates} onChange={(e) => set('emailUpdates', e.target.checked)} />
+            <span>
+              <span className="font-medium">Email me tips and a monthly summary of my page</span>
+              <span className="block text-muted-foreground">How many people visited and contacted you. Emails about your account and requests are always sent.</span>
+            </span>
+          </label>
           <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={form.isPublished} onChange={(e) => set('isPublished', e.target.checked)} />
             <span>

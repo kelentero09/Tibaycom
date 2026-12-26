@@ -1,6 +1,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db';
+import { completePageSql } from '../profiles';
 
 /** Asia/Manila is UTC+8 with no DST; bucketing adds 8h before truncating to a day/month. */
 const MANILA_OFFSET_MS = 8 * 3600_000;
@@ -112,7 +113,7 @@ export async function getAnalytics(range: DateRange) {
   const monthly = to - from > 92 * DAY;
   const bucket = (column: string) => sql.raw(`strftime('${monthly ? '%Y-%m' : '%Y-%m-%d'}', (${column} + ${MANILA_OFFSET_MS}) / 1000, 'unixepoch')`);
 
-  const [revenue, registrations, intervals, professions, provinces] = await Promise.all([
+  const [revenue, registrations, intervals, professions, provinces, sources, funnel] = await Promise.all([
     db.all<{ bucket: string; gross: number; net: number }>(sql`
       SELECT ${bucket('paid_at')} AS bucket, SUM(amount) AS gross, SUM(amount - fee - refunded_amount) AS net
       FROM payments WHERE paid_at >= ${from} AND paid_at < ${to} AND status IN ('paid', 'refunded') GROUP BY 1 ORDER BY 1`),
@@ -124,7 +125,28 @@ export async function getAnalytics(range: DateRange) {
       SELECT profession AS name, COUNT(*) AS count FROM profile_professions GROUP BY profession ORDER BY count DESC LIMIT 10`),
     db.all<{ name: string; count: number }>(sql`
       SELECT province AS name, COUNT(*) AS count FROM profiles WHERE province != '' GROUP BY province ORDER BY count DESC LIMIT 10`),
+    // Where the pages created in this range came from; an empty source means the visitor arrived without a tagged link.
+    db.all<{ name: string; count: number }>(sql`
+      SELECT CASE WHEN signup_source = '' THEN 'Direct or unknown' ELSE signup_source END AS name, COUNT(*) AS count
+      FROM profiles WHERE created_at >= ${from} AND created_at < ${to} GROUP BY 1 ORDER BY count DESC LIMIT 12`),
+    // Of the accounts registered in this range: how many made a page, and how many of those finished it.
+    db.get<{ registered: number; withPage: number; complete: number; invited: number }>(sql`
+      SELECT COUNT(*) AS registered,
+             COUNT("profiles"."id") AS withPage,
+             COALESCE(SUM(CASE WHEN "profiles"."id" IS NOT NULL AND ${completePageSql} THEN 1 ELSE 0 END), 0) AS complete,
+             COUNT("profiles"."referred_by_profile_id") AS invited
+      FROM user LEFT JOIN profiles ON "profiles"."user_id" = "user"."id"
+      WHERE "user"."created_at" >= ${from} AND "user"."created_at" < ${to}`),
   ]);
 
-  return { granularity: monthly ? ('month' as const) : ('day' as const), revenue, registrations, intervals, professions, provinces };
+  return {
+    granularity: monthly ? ('month' as const) : ('day' as const),
+    revenue,
+    registrations,
+    intervals,
+    professions,
+    provinces,
+    sources,
+    funnel: { registered: Number(funnel?.registered ?? 0), withPage: Number(funnel?.withPage ?? 0), complete: Number(funnel?.complete ?? 0), invited: Number(funnel?.invited ?? 0) },
+  };
 }

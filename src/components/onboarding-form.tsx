@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { api, errorMessage } from '@/lib/api-client';
-import type { Intent } from '@/lib/community';
+import type { Intent } from '@/lib/vocabulary';
 import { IntentPicker } from './intent-picker';
 import { LocationFields } from './location-fields';
 import { ProfessionPicker } from './profession-picker';
@@ -77,7 +77,7 @@ export function OnboardingForm({ defaultName, siteHost }: { defaultName: string;
       </Field>
       {!homeowner && <ProfessionPicker legend="What do you do?" value={professions} onChange={setProfessions} idPrefix="ob-prof" />}
       <div className="grid gap-4 sm:grid-cols-2">
-        <LocationFields province={location.province} city={location.city} onChange={setLocation} />
+        <LocationFields searchable className="sm:col-span-2" province={location.province} city={location.city} onChange={setLocation} />
       </div>
       <Button type="submit" size="lg" loading={loading}>
         Create my profile

@@ -17,6 +17,10 @@
 - **Project portfolio:** show finished and ongoing projects with photos.
 - **Project timeline:** post progress updates on a project so clients can follow the work.
 - **Quotation maker:** build a clean quotation in minutes, then download it as a PDF or send it as a link.
+- **Quotation follow-up:** you are told when a client opens a quotation link, and the client can accept it with one tap.
+- **Verified licence badge:** enter your PCAB or PRC licence number; once Tibay PH has checked it, your page and directory listing show a "Verified licence" badge.
+- **Work photos on the home page:** your card there shows a photo of your newest project (three on a Premium card). In the directory, each listing shows the profile photo.
+- **Page checklist and monthly summary:** a checklist of what your page is still missing, and a monthly email with your visits and requests (can be switched off).
 - **Requests inbox:** receive and reply to client inquiries in one place.
 - **Reviews:** collect ratings and feedback from clients.
 - **QR code:** a code for your page that you can print on calling cards, tarpaulins and vehicles.
@@ -30,7 +34,6 @@
 
 ### For everyone
 
-- **Community:** share site updates and finished projects, and react and comment on other members' posts.
 - **English and Filipino:** switch languages at any time.
 - **Made for phones:** works well on any phone, tablet or computer.
 - **Easy sign-in:** sign in with Google or with email.
@@ -43,7 +46,6 @@
 | Profile, directory listing, QR code, inbox | Yes | Yes |
 | Statistics charts by day, week, month and year (visits, time on page, contact taps, requests) | No | Yes |
 | Listed first in the directory, with a Featured badge | No | Yes |
-| New posts featured at the top of the community | No | Yes |
 | Projects | 3 | Unlimited |
 | Photos per project | 2 | 10 |
 | Quotations | 3 a month | Unlimited |

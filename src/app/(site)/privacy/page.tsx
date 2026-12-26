@@ -20,6 +20,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Account data:</strong> name, email address and a securely hashed password. If you sign in with Google or Facebook, we receive your name, email address and profile picture from that provider instead of a password.</li>
         <li><strong>Profile data you choose to publish:</strong> business name, profession, location, description, services, contact number, social links, photos and projects.</li>
+        <li><strong>Licence number (optional):</strong> if you enter a PCAB or PRC licence number, we check it against the public register. It is shown on your page only after it has been verified.</li>
         <li><strong>Quotation data:</strong> the client names, contact details and line items you enter when creating quotations. You are responsible for having a lawful basis to record your clients’ details.</li>
         <li><strong>Payment data:</strong> subscription payments are processed by PayPal. We receive the payment status, amount and reference numbers. We never receive or store card numbers or PayPal credentials.</li>
         <li><strong>Technical data:</strong> IP address and browser information, used for security, rate limiting and fraud prevention.</li>
@@ -28,6 +29,8 @@ export default function PrivacyPage() {
       <ul>
         <li>To provide your account, public profile, directory listing and quotations (performance of our contract with you).</li>
         <li>To process subscriptions and send service emails such as verification, password reset and renewal reminders.</li>
+        <li>To send professionals a welcome email, one reminder to finish their page and a monthly summary of how their page did. You can switch the reminder and summary off at any time in Edit profile.</li>
+        <li>To tell a professional when a client opens or accepts a quotation they shared. When a client accepts, the name they type is recorded with the quotation.</li>
         <li>To keep the platform secure, prevent abuse and comply with legal obligations.</li>
       </ul>
       <p>We do not sell personal data.{pixel ? ' Advertising measurement is described under “Cookies and advertising” below and happens only with your consent.' : ' We do not use it for third-party advertising.'}</p>
@@ -46,7 +49,7 @@ export default function PrivacyPage() {
       <h2>Security</h2>
       <p>We use encryption in transit, hashed passwords, access controls, two-factor authentication for administrators and audit logging. No system is perfectly secure; we will notify affected users and the NPC of a qualifying breach within the periods required by law.</p>
       <h2 id="cookies" className="scroll-mt-24">Cookies and advertising</h2>
-      <p>Tibay PH uses essential cookies that keep you signed in, remember your language and protect forms from abuse. These are always on.</p>
+      <p>Tibay PH uses essential cookies that keep you signed in, remember your language and protect forms from abuse. One more remembers, for up to 30 days, which link brought you to the site (for example a builder’s invite link), so that a sign-up can be credited to the right member. It holds a channel name and a username, nothing about you. These are always on.</p>
       {pixel && (
         <>
           <p>

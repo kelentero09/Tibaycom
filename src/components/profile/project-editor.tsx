@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ImagePlus, Loader2, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage, isUpgradeError } from '@/lib/api-client';
-import { PROJECT_STATUS_LABELS, PROJECT_STATUS_VALUES, type ProjectStatus } from '@/lib/community';
+import { PROJECT_STATUS_LABELS, PROJECT_STATUS_VALUES, type ProjectStatus } from '@/lib/vocabulary';
 import { compressImage } from '@/lib/image-compress';
 import { Button } from '../ui/button';
 import { ConfirmDialog, Dialog, DialogContent, DialogTrigger } from '../ui/dialog';

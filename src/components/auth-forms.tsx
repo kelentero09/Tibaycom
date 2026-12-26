@@ -239,6 +239,12 @@ export function RegisterForm({ siteKey, labels, social, next }: { siteKey: strin
           {labels.login}
         </Link>
       </p>
+      <p className="text-center text-sm text-muted-foreground">
+        Contractor or skilled worker?{' '}
+        <Link href="/for-builders" className="font-medium text-accent underline-offset-4 hover:underline">
+          See what you get for free
+        </Link>
+      </p>
     </form>
   );
 }

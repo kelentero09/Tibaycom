@@ -6,7 +6,8 @@ import { EmptyState, PageHeader } from '@/components/ui/misc';
 import { LockedSharedQuotations } from '@/components/quotations/locked-shared';
 import { UpgradeBanner } from '@/components/upgrade-prompt';
 import { formatPHP } from '@/lib/money';
-import { listQuotations } from '@/server/quotations';
+import { QuotationStatusBadge } from '@/components/quotations/quotation-status';
+import { listQuotations, quotationStatus } from '@/server/quotations';
 import { requireQuotationUser } from './shared';
 
 export const metadata: Metadata = { title: 'Quotations', robots: { index: false } };
@@ -65,7 +66,10 @@ export default async function QuotationsPage() {
                     {q.title ? ` · ${q.title}` : ''} · {formatDate(q.issueDate)}
                   </p>
                 </div>
-                <p className="shrink-0 font-semibold tabular-nums">{formatPHP(q.total)}</p>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <p className="font-semibold tabular-nums">{formatPHP(q.total)}</p>
+                  <QuotationStatusBadge status={quotationStatus({ shared: !!q.shared, viewCount: q.viewCount, acceptedAt: q.acceptedAt })} />
+                </div>
               </Link>
             </li>
           ))}

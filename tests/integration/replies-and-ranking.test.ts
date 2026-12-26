@@ -5,11 +5,10 @@ vi.mock('@/server/auth', () => authMock());
 
 import { POST as proReply } from '@/app/api/inbox/[id]/messages/route';
 import { POST as sendInquiry } from '@/app/api/inquiries/[username]/route';
-import { POST as createPost } from '@/app/api/posts/route';
 import { POST as clientReply } from '@/app/api/r/[token]/messages/route';
-import { getFeed } from '@/server/community';
 import { countUnreadSentRequests, getThreadByToken, listSentRequests, markClientRead, MAX_THREAD_MESSAGES } from '@/server/inquiries';
 import { runDailyMaintenance } from '@/server/maintenance';
+import { getSystemHealth } from '@/server/admin/queries';
 import { searchDirectory } from '@/server/profiles';
 
 let ip = 0;
@@ -138,22 +137,88 @@ describe('Premium ranking', () => {
     expect(results[0]?.username).toBe('pro-free2');
     await setSubscription('prem1', { endsInDays: 30 });
   });
+});
 
-  it('pins recent Premium posts above the first page of the feed without repeating them', async () => {
-    const post = async (as: string, body: string) => String((await call(createPost, { as, body: { kind: 'update', body, projectId: null } })).data.id);
-    const premiumPost = await post('prem1', 'Premium site update');
-    const freePost = await post('free1', 'Newer free update');
-    const first = await getFeed({}, null);
-    expect(first.featured.map((p) => p.id)).toEqual([premiumPost]);
-    expect(first.featured[0]?.featured).toBe(true);
-    expect(first.posts.map((p) => p.id)).toContain(freePost);
-    expect(first.posts.map((p) => p.id)).not.toContain(premiumPost);
-    // Filters apply to the pinned posts too.
-    expect((await getFeed({ kind: 'hiring' }, null)).featured).toEqual([]);
-    // Later pages are purely chronological.
-    expect((await getFeed({ before: Date.now() + 1000 }, null)).featured).toEqual([]);
-    // Older Premium posts are not pinned.
-    await env.DB.prepare('UPDATE posts SET created_at = ? WHERE id = ?').bind(Date.now() - 5 * 86_400_000, premiumPost).run();
-    expect((await getFeed({}, null)).featured).toEqual([]);
+describe('general directory search', () => {
+  const names = async (q: string) => (await searchDirectory({ page: 1, q })).results.map((r) => r.username).sort();
+
+  beforeAll(async () => {
+    await env.DB.prepare(`UPDATE profiles SET bio = 'We fix roof leaks and gutters.', services = '["Waterproofing"]', city = 'Mandaue City' WHERE id = 'profile-pro1'`).run();
+    await env.DB.prepare("INSERT INTO profile_professions (profile_id, profession) VALUES ('profile-pro2', 'electrician')").run();
+    await env.DB.prepare("INSERT INTO projects (id, profile_id, title, description) VALUES ('proj-search', 'profile-pro2', 'Bathroom renovation', 'Full retiling of a small bathroom')").run();
+  });
+
+  it('finds a page by what it says it does, not only by its name', async () => {
+    expect(await names('roof')).toEqual(['pro-pro1']);
+    expect(await names('waterproofing')).toEqual(['pro-pro1']);
+    expect(await names('Business pro2')).toEqual(['pro-pro2']);
+  });
+
+  it('finds a page by its trade and by its projects', async () => {
+    expect(await names('electricians')).toEqual(['pro-pro2']);
+    expect(await names('bathroom')).toEqual(['pro-pro2']);
+  });
+
+  it('matches every word, so a place narrows the search', async () => {
+    expect(await names('roof leak in Mandaue')).toEqual(['pro-pro1']);
+    expect(await names('electrician Argao')).toEqual(['pro-pro2']);
+    expect(await names('electrician Mandaue')).toEqual([]);
+    expect(await names('Cebu')).toContain('pro-free1');
+  });
+
+  it('treats search symbols as plain text', async () => {
+    expect(await names('100%_')).toEqual([]);
+    expect((await names("o'brien % _ \\")).length).toBe(0);
+  });
+});
+
+describe('directory order chosen by the visitor', () => {
+  const order = async (sort: 'rating_high' | 'rating_low' | 'reviews' | 'name_az' | 'name_za') => (await searchDirectory({ page: 1, sort })).results.map((r) => r.username);
+
+  beforeAll(async () => {
+    const review = (id: string, profile: string, author: string, rating: number) =>
+      env.DB.prepare("INSERT INTO reviews (id, profile_id, author_user_id, rating, body) VALUES (?, ?, ?, ?, 'Good work on our house.')").bind(id, profile, author, rating).run();
+    await review('rev-a', 'profile-pro1', 'client', 5); // pro1: 5.0 from one review
+    await review('rev-b', 'profile-pro2', 'client', 3); // pro2: 3.5 from two reviews
+    await review('rev-c', 'profile-pro2', 'free1', 4);
+  });
+
+  it('sorts by rating either way, with unrated pages always last', async () => {
+    const high = await order('rating_high');
+    expect(high.slice(0, 2)).toEqual(['pro-pro1', 'pro-pro2']);
+    const low = await order('rating_low');
+    expect(low.slice(0, 2)).toEqual(['pro-pro2', 'pro-pro1']);
+    expect(high).toHaveLength(5);
+    expect(new Set(high.slice(2))).toEqual(new Set(low.slice(2)));
+  });
+
+  it('sorts by number of reviews', async () => {
+    expect((await order('reviews')).slice(0, 2)).toEqual(['pro-pro2', 'pro-pro1']);
+  });
+
+  it('ignores a hidden review when sorting', async () => {
+    await env.DB.prepare("UPDATE reviews SET status = 'hidden' WHERE id = 'rev-a'").run();
+    expect((await order('rating_high'))[0]).toBe('pro-pro2');
+    await env.DB.prepare("UPDATE reviews SET status = 'active' WHERE id = 'rev-a'").run();
+  });
+
+  it('sorts by name in both directions, whatever the plan', async () => {
+    const az = await order('name_az');
+    expect(az).toEqual(['pro-free1', 'pro-free2', 'pro-prem1', 'pro-pro1', 'pro-pro2']);
+    expect(await order('name_za')).toEqual([...az].reverse());
+  });
+
+  it('keeps Premium first when no order is chosen', async () => {
+    expect((await searchDirectory({ page: 1 })).results[0]?.username).toBe('pro-prem1');
+  });
+});
+
+describe('admin system page', () => {
+  it('reads the table counts and the database size without a query D1 refuses', async () => {
+    const { counts, dbLatencyMs } = await getSystemHealth();
+    expect(Number(counts.users)).toBeGreaterThanOrEqual(6);
+    expect(Number(counts.profiles)).toBe(5);
+    expect(Number(counts.dbBytes)).toBeGreaterThan(0);
+    expect(dbLatencyMs).toBeGreaterThanOrEqual(0);
   });
 });

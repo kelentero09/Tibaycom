@@ -1,16 +1,8 @@
 import { Skeleton } from '@/components/ui/misc';
 
-type Variant = 'feed' | 'list' | 'cards' | 'split';
+type Variant = 'list' | 'cards' | 'split';
 
 const blocks: Record<Variant, React.ReactNode> = {
-  // A column of posts.
-  feed: (
-    <div className="mx-auto grid w-full max-w-2xl gap-4">
-      {Array.from({ length: 3 }, (_, i) => (
-        <Skeleton key={i} className="h-44" />
-      ))}
-    </div>
-  ),
   // Rows: quotations, sent requests.
   list: (
     <div className="grid gap-3">
@@ -34,7 +26,7 @@ const blocks: Record<Variant, React.ReactNode> = {
  * Shown the moment a link is tapped, while the server prepares the page. Every page is rendered on request, so
  * without this a tap on a slow connection leaves the old page frozen with no sign that anything is happening.
  *
- * Deliberately NOT used for profile, project and post pages: once a loading state has been sent the response is
+ * Deliberately NOT used for profile and project pages: once a loading state has been sent the response is
  * already "200 OK", so a profile that does not exist could no longer answer with a real 404.
  */
 export function PageSkeleton({ variant }: { variant: Variant }) {

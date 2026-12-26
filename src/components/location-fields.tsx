@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Combobox } from './ui/combobox';
 import { Field, Select } from './ui/form';
 
 type Locations = Record<string, string[]>;
@@ -31,12 +32,65 @@ type Props = {
   optional?: boolean;
   errors?: { province?: string; city?: string };
   idPrefix?: string;
+  /** One field to type a city, municipality or province into, instead of two dropdowns picked in order. */
+  searchable?: boolean;
+  /** Label of the single field when `searchable`. */
+  label?: string;
+  className?: string;
+  /** With `searchable`: only the text field, no visible label, for use inside a search bar (the label is still announced). */
+  bare?: boolean;
+  inputClassName?: string;
 };
 
-export function LocationFields({ province, city, onChange, optional, errors, idPrefix = 'loc' }: Props) {
+export function LocationFields({ province, city, onChange, optional, errors, idPrefix = 'loc', searchable, label, className, bare, inputClassName }: Props) {
   const locations = useLocations();
   const provinces = locations ? Object.keys(locations) : province ? [province] : [];
   const cities = locations?.[province] ?? (city ? [city] : []);
+  // One list of every place: "City of Cebu, Cebu". The directory may also stop at a whole province.
+  const places = useMemo(() => {
+    const byLabel = new Map<string, { province: string; city: string }>();
+    if (!locations) return byLabel;
+    if (optional) for (const p of Object.keys(locations)) byLabel.set(p, { province: p, city: '' });
+    for (const [p, list] of Object.entries(locations)) for (const c of list) byLabel.set(`${c}, ${p}`, { province: p, city: c });
+    return byLabel;
+  }, [locations, optional]);
+  const placeOptions = useMemo(() => [...places.keys()], [places]);
+  if (searchable) {
+    const current = city ? `${city}, ${province}` : optional ? province : '';
+    if (bare)
+      return (
+        <Combobox
+          id={`${idPrefix}-place`}
+          aria-label={label ?? 'Where'}
+          className={className}
+          inputClassName={inputClassName}
+          value={current}
+          options={placeOptions}
+          placeholder={!locations ? 'Loading…' : 'City, municipality or province'}
+          clearLabel={optional ? 'Anywhere in the Philippines' : undefined}
+          onChange={(next) => onChange(places.get(next) ?? { province: '', city: '' })}
+        />
+      );
+    return (
+      <Field
+        label={label ?? (optional ? 'Where?' : 'City / Municipality')}
+        htmlFor={`${idPrefix}-place`}
+        error={errors?.city ?? errors?.province}
+        hint={optional ? undefined : 'Type your city or municipality, then choose it from the list.'}
+        required={!optional}
+        className={className}
+      >
+        <Combobox
+          id={`${idPrefix}-place`}
+          value={current}
+          options={placeOptions}
+          placeholder={!locations ? 'Loading…' : optional ? 'City, municipality or province' : 'Type your city or municipality'}
+          clearLabel={optional ? 'Anywhere in the Philippines' : undefined}
+          onChange={(next) => onChange(places.get(next) ?? { province: '', city: '' })}
+        />
+      </Field>
+    );
+  }
   return (
     <>
       <Field label="Province" htmlFor={`${idPrefix}-province`} error={errors?.province} required={!optional}>

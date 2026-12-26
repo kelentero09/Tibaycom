@@ -10,7 +10,7 @@ import { PUT as replyReview } from '@/app/api/reviews/[id]/reply/route';
 import { POST as reportReview } from '@/app/api/reviews/[id]/report/route';
 import { runAdminAction } from '@/server/admin/actions';
 import { searchDirectory } from '@/server/profiles';
-import { getCommunityStats, getRatings, getReviewSummary, listReviews, shortName } from '@/server/reviews';
+import { getSiteStats, getRatings, getReviewSummary, listReviews, shortName } from '@/server/reviews';
 
 const review = (as: string, rating: number, body = 'Great work, finished on time and clean.', username = 'pro-pro') => call(writeReview, { as, body: { username, rating, body } });
 
@@ -91,8 +91,8 @@ describe('reviews', () => {
     await env.DB.prepare("UPDATE user SET banned = 0 WHERE id = 'c'").run();
   });
 
-  it('reports honest community totals', async () => {
-    const stats = await getCommunityStats();
+  it('reports honest site totals', async () => {
+    const stats = await getSiteStats();
     expect(stats.members).toBe(6);
     expect(stats.professionals).toBe(1); // the homeowner is not counted
   });

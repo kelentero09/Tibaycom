@@ -13,14 +13,15 @@ const rows: { label: string; value: (limits: PlanLimits, premium: boolean) => st
   { label: 'Profile QR code', value: () => true },
   { label: 'Requests inbox', value: () => true },
   { label: 'Shareable quotation links', value: () => true },
+  { label: '“Opened by client” notice and Accept button on quotations', value: () => true },
+  { label: '“Verified licence” badge (PCAB or PRC, after we check it)', value: () => true },
+  { label: 'Work photos on your home page card', value: (_, premium) => (premium ? '3' : '1') },
   { label: 'Statistics charts by day, week, month and year', value: (_, premium) => premium },
   { label: 'Listed first in the directory', value: (_, premium) => premium },
   { label: '“Featured” badge on your listing', value: (_, premium) => premium },
-  { label: 'New posts featured at the top of the community', value: (_, premium) => premium },
   { label: 'Portfolio projects', value: (l) => formatQuota(l.projects) },
   { label: 'Photos per project', value: (l) => String(l.photosPerProject) },
   { label: 'Project timeline updates', value: (l) => (l.updatesPerProject === null ? 'Unlimited' : `${l.updatesPerProject} per project`) },
-  { label: 'Community posts', value: (l) => (l.postsPerDay === null ? 'Unlimited' : `${l.postsPerDay} / day`) },
   { label: 'Quotations (link or PDF)', value: (l) => (l.quotationsPerMonth === null ? 'Unlimited' : `${l.quotationsPerMonth} / month`) },
   { label: 'Your logo & branding on quotations', value: (l) => l.customQuotationBranding },
   { label: 'Quotation history', value: (l) => l.quotationHistory },
@@ -42,7 +43,12 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
   const savings = monthly * 12 - annual;
   // On its own page the plan names sit directly under the page title; on the home page they are inside a titled section.
   const Heading = compact ? 'h3' : 'h2';
-  const highlights = (limits: PlanLimits, premium = false) => [...(premium ? ['Listed first in the directory, with a Featured badge', 'New posts featured at the top of the community'] : ['A public page clients can find, with your own link and QR code']), `${formatQuota(limits.projects)} projects ·${limits.photosPerProject} photos each`, limits.quotationsPerMonth === null ? `${formatQuota(null)} quotations` : `${limits.quotationsPerMonth} quotations / month`, limits.postsPerDay === null ? 'Unlimited community posts' : `${limits.postsPerDay} community posts / day`];
+  const highlights = (limits: PlanLimits, premium = false) => [
+    ...(premium ? ['Listed first in the directory, with a Featured badge'] : ['A public page clients can find, with your own link and QR code']),
+    `${formatQuota(limits.projects)} projects ·${limits.photosPerProject} photos each`,
+    limits.quotationsPerMonth === null ? `${formatQuota(null)} quotations` : `${limits.quotationsPerMonth} quotations / month`,
+    limits.updatesPerProject === null ? 'Unlimited timeline updates' : `${limits.updatesPerProject} timeline updates per project`,
+  ];
   return (
     <div className="grid gap-8">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -65,9 +71,9 @@ export function PricingTable({ config, freeHref, premiumHref, labels, compact }:
             <Link href={freeHref}>{labels.startFree}</Link>
           </Button>
         </div>
-        <div className="relative grid content-start gap-4 rounded-2xl border-2 border-primary bg-background p-6 shadow-lift">
-          <Badge variant="accent" className="absolute -top-3 left-6 border border-accent/20 shadow-card">
-            {labels.popular}
+        <div className="border-primary bg-background shadow-lift relative grid content-start gap-4 rounded-2xl border-2 p-6">
+          <Badge variant="accent" className="border-accent/20 shadow-card absolute -top-3 left-6 border">
+            {labels.recommended}
           </Badge>
           <div className="flex items-start justify-between gap-2">
             <div>

@@ -1,61 +1,30 @@
 import Link from 'next/link';
 import { ArrowRight, Check, FileText, Images, QrCode, Search } from 'lucide-react';
-import { PostCard, type PostCardData } from '@/components/community/post-card';
 import { MemberHome } from '@/components/home/member-home';
 import { PricingTable } from '@/components/pricing-table';
 import { ProfessionalCard } from '@/components/professional-card';
 import { Button } from '@/components/ui/button';
 import { PROFESSIONS } from '@/lib/professions';
-import { feedQuerySchema } from '@/lib/validation';
 import { getSession } from '@/server/auth';
-import { getFeed } from '@/server/community';
 import { getPlanConfig } from '@/server/entitlements';
 import { getT } from '@/server/locale';
-import { getMemberAvatars, searchDirectory } from '@/server/profiles';
+import { countMembers, getMemberAvatars, searchDirectory } from '@/server/profiles';
 import { imageUrl } from '@/server/storage';
 import { BlueprintHouse } from '@/components/home/blueprint-house';
 
 const featureIcons = [Images, FileText, Search, QrCode];
-/** Hero social-proof line. A fixed marketing figure chosen by the owner — it is NOT the real member count. */
-const MEMBERS_TEXT = 'Joined by 5,000+ members and growing';
+/** Below this many members the hero says nothing about numbers: a small figure persuades nobody, and an invented one is not allowed. */
+const MEMBERS_SHOWN_FROM = 100;
 
 const featuredProfessions = ['general-contractor', 'architect', 'civil-engineer', 'electrician', 'plumber', 'carpenter', 'painter', 'welder'];
 
-/** Rough rendered height (px) of a PostCard in the two-column desktop layout, where a card is about 520px wide inside. */
-function estimatePostHeight(post: PostCardData) {
-  const shown = post.body.length > 400 ? post.body.slice(0, 400) : post.body;
-  const lines = shown.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 62)), 0);
-  const n = post.photos.length;
-  const photos = n === 0 ? 0 : n === 1 ? 337 : Math.ceil(n / 2) * 263 + 12;
-  return 180 + lines * 26 + (post.body.length > 400 ? 24 : 0) + (post.project ? 24 : 0) + photos;
-}
-
-/** Splits posts into two columns, always adding the next post to the column that is shorter so far. */
-function balanceColumns(posts: PostCardData[]) {
-  const left: { post: PostCardData; index: number }[] = [];
-  const right: typeof left = [];
-  let leftHeight = 0;
-  let rightHeight = 0;
-  posts.forEach((post, index) => {
-    const height = estimatePostHeight(post) + 16;
-    if (rightHeight < leftHeight) {
-      right.push({ post, index });
-      rightHeight += height;
-    } else {
-      left.push({ post, index });
-      leftHeight += height;
-    }
-  });
-  return [left, right];
-}
-
 export default async function HomePage() {
   const session = await getSession();
-  // Members get their own home: shortcuts, the community feed and professionals nearby.
+  // Members get their own home: shortcuts and professionals nearby.
   if (session) return <MemberHome user={{ id: session.user.id, name: session.user.name }} />;
-  const [config, latest, t, faces, feed] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getMemberAvatars(5), getFeed(feedQuerySchema.parse({}), null)]);
-  const posts = [...feed.featured, ...feed.posts].slice(0, 6);
-  const postColumns = balanceColumns(posts);
+  const [config, latest, t, faces, members] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getMemberAvatars(5), countMembers()]);
+  // Always the real count, never a marketing figure.
+  const membersText = members >= MEMBERS_SHOWN_FROM ? t.home.membersCount.replace('{count}', members.toLocaleString('en-PH')) : t.home.membersFew;
   const joinHref = '/register';
   return (
     <>
@@ -82,6 +51,13 @@ export default async function HomePage() {
                 <Link href="/directory">{t.home.ctaSecondary}</Link>
               </Button>
             </div>
+            <Link
+              href="/for-builders"
+              className="stagger text-brand -mt-2 w-fit text-sm font-medium underline-offset-4 hover:underline"
+              style={{ '--i': 3 } as React.CSSProperties}
+            >
+              {t.home.forBuilders} →
+            </Link>
             <ul className="stagger flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/75" style={{ '--i': 4 } as React.CSSProperties}>
               {t.home.trust.map((item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
@@ -100,7 +76,7 @@ export default async function HomePage() {
                   ))}
                 </ul>
               )}
-              <p className="text-sm font-medium">{MEMBERS_TEXT}</p>
+              <p className="text-sm font-medium">{membersText}</p>
               <p className="text-sm text-white/70 sm:ml-auto">
                 Already a member?{' '}
                 <Link href="/login" className="font-semibold text-brand underline-offset-4 hover:underline">
@@ -134,53 +110,10 @@ export default async function HomePage() {
         </ul>
       </section>
 
-      {posts.length > 0 && (
-        <section className="border-y bg-subtle" aria-labelledby="community-heading">
-          <div className="container-page grid gap-6 py-16">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="grid gap-1.5">
-                <p className="eyebrow text-muted-foreground">02</p>
-                <h2 id="community-heading" className="text-3xl font-semibold uppercase sm:text-4xl">
-                  Latest from the community
-                </h2>
-                <p className="text-muted-foreground">Site updates, finished projects, crews hiring and people looking for work — happening now on Tibay PH.</p>
-              </div>
-              <Link href="/community" className="shrink-0 text-sm font-medium text-accent underline-offset-4 hover:underline">
-                See all posts →
-              </Link>
-            </div>
-            {/* Masonry: each post goes under the shorter column. On a phone the columns dissolve (`contents`) and `order` restores newest-first. */}
-            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
-              {postColumns.map((column, c) => (
-                <ul key={c} className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
-                  {column.map(({ post, index }) => (
-                    <li key={post.id} style={{ order: index }}>
-                      {/* Visitors can read everything; hearting or commenting sends them to log in first. */}
-                      <PostCard post={post} viewer={{ signedIn: false, isAuthor: false }} />
-                    </li>
-                  ))}
-                </ul>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-4 shadow-card">
-              <p className="text-sm text-muted-foreground">Join free to post updates, heart and comment.</p>
-              <div className="flex gap-2">
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/login?next=/community">Log in</Link>
-                </Button>
-                <Button asChild size="sm" variant="accent">
-                  <Link href={joinHref}>Join free</Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="relative bg-primary text-primary-foreground" aria-labelledby="steps-heading">
+      <section className="bg-primary text-primary-foreground relative" aria-labelledby="steps-heading">
         <div className="bg-capiz pointer-events-none absolute inset-0" aria-hidden />
         <div className="container-page relative grid gap-8 py-16">
-          <p className="eyebrow -mb-5 text-white/70">03</p>
+          <p className="eyebrow -mb-5 text-white/70">02</p>
           <h2 id="steps-heading" className="text-3xl font-semibold uppercase sm:text-4xl">
             {t.home.stepsTitle}
           </h2>
@@ -200,7 +133,7 @@ export default async function HomePage() {
         <div className="container-page grid gap-6 py-16">
           <div className="flex items-end justify-between gap-4">
             <div className="grid gap-1.5">
-              <p className="eyebrow text-muted-foreground">04</p>
+              <p className="eyebrow text-muted-foreground">03</p>
               <h2 id="browse-heading" className="text-3xl font-semibold uppercase sm:text-4xl">
                 {t.home.browseTitle}
               </h2>
@@ -232,7 +165,7 @@ export default async function HomePage() {
 
       <section className="container-page grid gap-8 py-16" aria-labelledby="pricing-heading">
         <div className="grid gap-1.5">
-          <p className="eyebrow text-muted-foreground">05</p>
+          <p className="eyebrow text-muted-foreground">04</p>
           <h2 id="pricing-heading" className="text-3xl font-semibold uppercase sm:text-4xl">
             {t.home.pricingTitle}
           </h2>

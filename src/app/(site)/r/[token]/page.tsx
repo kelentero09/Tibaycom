@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import { ThreadReplyForm } from '@/components/thread-reply-form';
 import { Alert } from '@/components/ui/misc';
-import { timeAgo } from '@/lib/community';
+import { joinLink } from '@/lib/attribution';
+import { timeAgo } from '@/lib/vocabulary';
 import { getThreadByToken, markClientRead } from '@/server/inquiries';
 import { INQUIRY_RETENTION_DAYS } from '@/server/maintenance';
 import { imageUrl } from '@/server/storage';
@@ -70,6 +71,14 @@ export default async function ThreadPage({ params }: { params: Promise<{ token: 
       {profileActive ? <ThreadReplyForm token={token} businessName={businessName} /> : <Alert variant="warning">{businessName} is no longer accepting messages on Tibay PH.</Alert>}
 
       <p className="text-xs text-muted-foreground">Conversations are deleted {INQUIRY_RETENTION_DAYS} days after the last message.</p>
+
+      <p className="border-t pt-4 text-center text-sm text-muted-foreground">
+        Are you a builder?{' '}
+        <Link href={joinLink(username, 'conversation')} className="font-medium text-foreground underline-offset-4 hover:underline">
+          Create your own free page on Tibay PH
+        </Link>
+        .
+      </p>
     </div>
   );
 }

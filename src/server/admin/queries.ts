@@ -1,6 +1,6 @@
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
-import { getDb } from '../db';
+import { getDb, getEnv } from '../db';
 
 export const ADMIN_PAGE_SIZE = 25;
 const EXPORT_LIMIT = 5000;
@@ -33,9 +33,19 @@ export const adminLists = {
   },
   profiles: (p: ListParams) => {
     const search = p.q ? sql`AND (p.business_name LIKE ${likePattern(p.q)} ESCAPE '\\' OR p.username LIKE ${likePattern(p.q)} ESCAPE '\\')` : sql``;
-    const status = p.status === 'suspended' || p.status === 'active' ? sql`AND p.status = ${p.status}` : p.status === 'hidden' ? sql`AND p.is_published = 0` : sql``;
+    const status =
+      p.status === 'suspended' || p.status === 'active'
+        ? sql`AND p.status = ${p.status}`
+        : p.status === 'hidden'
+          ? sql`AND p.is_published = 0`
+          : p.status === 'license_pending'
+            ? sql`AND p.license_number != '' AND p.license_verified_at IS NULL`
+            : p.status === 'license_verified'
+              ? sql`AND p.license_verified_at IS NOT NULL`
+              : sql``;
     return run(
       sql`SELECT p.id, p.username, p.business_name AS businessName, p.province, p.city, p.status, p.is_published AS isPublished, p.created_at AS createdAt,
+                 CASE WHEN p.license_number = '' THEN '' WHEN p.license_verified_at IS NULL THEN 'to check' ELSE 'verified' END AS license,
                  (SELECT COUNT(*) FROM projects WHERE profile_id = p.id) AS projects,
                  (SELECT COUNT(*) FROM project_photos WHERE profile_id = p.id) AS photos
           FROM profiles p WHERE 1 = 1 ${search} ${status} ORDER BY p.created_at DESC ${paging(p)}`,
@@ -68,20 +78,9 @@ export const adminLists = {
     const status = p.status && ['open', 'resolved', 'dismissed'].includes(p.status) ? sql`AND r.status = ${p.status}` : sql``;
     return run(
       sql`SELECT r.id, r.reason, r.details, r.reporter_email AS reporterEmail, r.status, r.created_at AS createdAt, p.id AS profileId, p.username, p.business_name AS businessName, p.status AS profileStatus,
-                 CASE WHEN r.review_id IS NOT NULL THEN 'review' WHEN r.comment_id IS NOT NULL THEN 'comment' WHEN r.post_id IS NOT NULL THEN 'post' ELSE 'profile' END AS target,
-                 r.post_id AS postId, r.comment_id AS commentId, r.review_id AS reviewId, substr(COALESCE(rv.body, c.body, po.body, ''), 1, 140) AS excerpt, COALESCE(rv.status, c.status, po.status) AS contentStatus
-          FROM reports r JOIN profiles p ON p.id = r.profile_id LEFT JOIN posts po ON po.id = r.post_id LEFT JOIN post_comments c ON c.id = r.comment_id LEFT JOIN reviews rv ON rv.id = r.review_id WHERE 1 = 1 ${status} ORDER BY (r.status = 'open') DESC, r.created_at DESC ${paging(p)}`,
-      p,
-    );
-  },
-  posts: (p: ListParams) => {
-    const search = p.q ? sql`AND (po.body LIKE ${likePattern(p.q)} ESCAPE '\\' OR pr.username LIKE ${likePattern(p.q)} ESCAPE '\\')` : sql``;
-    const status = p.status === 'active' || p.status === 'hidden' ? sql`AND po.status = ${p.status}` : sql``;
-    return run(
-      sql`SELECT po.id, po.created_at AS createdAt, po.kind, substr(po.body, 1, 160) AS body, po.heart_count AS hearts, po.comment_count AS comments, po.status,
-                 pr.id AS profileId, pr.username, pr.business_name AS businessName,
-                 (SELECT COUNT(*) FROM reports r WHERE r.post_id = po.id AND r.status = 'open') AS openReports
-          FROM posts po JOIN profiles pr ON pr.id = po.profile_id WHERE 1 = 1 ${search} ${status} ORDER BY po.created_at DESC ${paging(p)}`,
+                 CASE WHEN r.review_id IS NOT NULL THEN 'review' ELSE 'profile' END AS target,
+                 r.review_id AS reviewId, substr(COALESCE(rv.body, ''), 1, 140) AS excerpt, rv.status AS contentStatus
+          FROM reports r JOIN profiles p ON p.id = r.profile_id LEFT JOIN reviews rv ON rv.id = r.review_id WHERE 1 = 1 ${status} ORDER BY (r.status = 'open') DESC, r.created_at DESC ${paging(p)}`,
       p,
     );
   },
@@ -123,15 +122,19 @@ export function toCsv(rows: Row[]): string {
 }
 
 export async function getSystemHealth() {
-  const db = getDb();
   const started = Date.now();
-  const counts = await db.get<Row>(sql`
-    SELECT (SELECT COUNT(*) FROM user) AS users, (SELECT COUNT(*) FROM profiles) AS profiles, (SELECT COUNT(*) FROM projects) AS projects,
-           (SELECT COUNT(*) FROM project_photos) AS photos, (SELECT COALESCE(SUM(size_bytes), 0) FROM project_photos) AS photoBytes,
-           (SELECT COUNT(*) FROM quotations) AS quotations, (SELECT COUNT(*) FROM payments) AS payments, (SELECT COUNT(*) FROM audit_logs) AS auditLogs,
-           (SELECT COUNT(*) FROM session) AS sessions,
-           (SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()) AS dbBytes,
-           (SELECT MAX(created_at) FROM audit_logs WHERE action = 'maintenance.daily') AS lastMaintenance,
-           (SELECT MAX(received_at) FROM webhook_events) AS lastWebhook`);
-  return { dbLatencyMs: Date.now() - started, counts: counts ?? {} };
+  // Asked through D1 directly, not Drizzle: the database size comes back with the result (`meta.size_after`).
+  // D1 refuses the PRAGMA functions that would otherwise report it ("not authorized").
+  const result = await getEnv()
+    .DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM user) AS users, (SELECT COUNT(*) FROM profiles) AS profiles, (SELECT COUNT(*) FROM projects) AS projects,
+              (SELECT COUNT(*) FROM project_photos) AS photos, (SELECT COALESCE(SUM(size_bytes), 0) FROM project_photos) AS photoBytes,
+              (SELECT COUNT(*) FROM quotations) AS quotations, (SELECT COUNT(*) FROM payments) AS payments, (SELECT COUNT(*) FROM audit_logs) AS auditLogs,
+              (SELECT COUNT(*) FROM session) AS sessions,
+              (SELECT MAX(created_at) FROM audit_logs WHERE action = 'maintenance.daily') AS lastMaintenance,
+              (SELECT MAX(received_at) FROM webhook_events) AS lastWebhook`,
+    )
+    .all<Row>();
+  const counts: Row = { ...(result.results[0] ?? {}), dbBytes: Number(result.meta?.size_after ?? 0) };
+  return { dbLatencyMs: Date.now() - started, counts };
 }

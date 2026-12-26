@@ -2,6 +2,7 @@ import 'server-only';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { getDb, schema } from './db';
 import { currentDay, premiumSql } from './entitlements';
+import { completePageSql } from './profiles';
 
 const { profileStats, profiles, quotations } = schema;
 const DAY_MS = 86_400_000;
@@ -64,6 +65,9 @@ export async function recordQuotationOpen(token: string, viewerUserId: string | 
     .get();
   if (!row || row.userId === viewerUserId) return false;
   await bump(row.profileId, 'quotation_open');
+  // Also kept on the quotation itself, so its owner sees "opened" next to it.
+  const { markQuotationViewed } = await import('./quotations');
+  await markQuotationViewed(token);
   return true;
 }
 
@@ -112,21 +116,24 @@ export type DirectoryPosition = {
 type Listed = { id: string; userId: string; province: string; intent: string; status: string; isPublished: boolean; updatedAt: Date };
 
 /**
- * Where a page stands in the directory for its province, using the directory's own order (Premium first, then the
- * most recently updated). Null when the page is not listed at all (hidden, suspended, or not a professional).
+ * Where a page stands in the directory for its province, using the directory's own order (Premium first, then
+ * complete pages, then the most recently updated). Null when the page is not listed at all (hidden, suspended, or not a professional).
  */
 export async function getDirectoryPosition(profile: Listed, isPremium: boolean): Promise<DirectoryPosition | null> {
   if (profile.status !== 'active' || !profile.isPublished || profile.intent === 'seeking_contractor') return null;
   const mine = isPremium ? 1 : 0;
   const updated = profile.updatedAt.getTime();
   const inProvince = profile.province ? sql`AND "profiles"."province" = ${profile.province}` : sql``;
+  // Within a plan, complete pages are listed ahead of incomplete ones, then the most recently updated.
+  const complete = Number((await getDb().get<{ c: number }>(sql`SELECT ${completePageSql} AS c FROM profiles WHERE "profiles"."id" = ${profile.id}`))?.c ?? 0);
+  const later = sql`(complete > ${complete} OR (complete = ${complete} AND (updated_at > ${updated} OR (updated_at = ${updated} AND id > ${profile.id}))))`;
   const row = await getDb().get<{ total: number; premiumTotal: number; ahead: number; premiumAhead: number }>(sql`
     SELECT COUNT(*) AS total,
            COALESCE(SUM(prem), 0) AS premiumTotal,
-           COALESCE(SUM(CASE WHEN id != ${profile.id} AND (prem > ${mine} OR (prem = ${mine} AND (updated_at > ${updated} OR (updated_at = ${updated} AND id > ${profile.id})))) THEN 1 ELSE 0 END), 0) AS ahead,
-           COALESCE(SUM(CASE WHEN id != ${profile.id} AND prem = 1 AND (${mine} = 0 OR updated_at > ${updated} OR (updated_at = ${updated} AND id > ${profile.id})) THEN 1 ELSE 0 END), 0) AS premiumAhead
+           COALESCE(SUM(CASE WHEN id != ${profile.id} AND (prem > ${mine} OR (prem = ${mine} AND ${later})) THEN 1 ELSE 0 END), 0) AS ahead,
+           COALESCE(SUM(CASE WHEN id != ${profile.id} AND prem = 1 AND (${mine} = 0 OR ${later}) THEN 1 ELSE 0 END), 0) AS premiumAhead
     FROM (
-      SELECT "profiles"."id" AS id, "profiles"."updated_at" AS updated_at, ${premiumSql('profiles')} AS prem
+      SELECT "profiles"."id" AS id, "profiles"."updated_at" AS updated_at, ${premiumSql('profiles')} AS prem, ${completePageSql} AS complete
       FROM profiles
       WHERE "profiles"."status" = 'active' AND "profiles"."is_published" = 1 AND "profiles"."intent" != 'seeking_contractor' ${inProvince}
     )`);

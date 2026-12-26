@@ -70,7 +70,7 @@ export default async function SubscriptionPage({ searchParams }: Props) {
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              You are on the Free plan: {limits.projects === null ? 'unlimited' : limits.projects} projects, {limits.photosPerProject} photos per project and {limits.quotationsPerMonth === null ? 'unlimited' : limits.quotationsPerMonth} quotations per month, {limits.updatesPerProject === null ? 'unlimited' : limits.updatesPerProject} timeline updates per project and {limits.postsPerDay === null ? 'unlimited' : limits.postsPerDay} community posts per day. Premium lists your page first in the directory with a Featured badge, features your new posts in the community and removes these limits.
+              You are on the Free plan: {limits.projects === null ? 'unlimited' : limits.projects} projects, {limits.photosPerProject} photos per project, {limits.quotationsPerMonth === null ? 'unlimited' : limits.quotationsPerMonth} quotations per month and {limits.updatesPerProject === null ? 'unlimited' : limits.updatesPerProject} timeline updates per project. Premium lists your page first in the directory with a Featured badge and removes these limits.
             </p>
           )}
           <SubscriptionPanel pricing={config.pricing} isPremium={isPremium} autoRenews={autoRenews} cancelAtPeriodEnd={subscription?.cancelAtPeriodEnd ?? false} userId={user.id} paypal={paypal} />

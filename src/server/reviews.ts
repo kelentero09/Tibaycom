@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { isProfessionalIntent } from '@/lib/community';
+import { isProfessionalIntent } from '@/lib/vocabulary';
 import { getDb, getEnv, newId, schema } from './db';
 import { sendEmail } from './email';
 import { ApiError } from './http';
@@ -8,7 +8,8 @@ import { ApiError } from './http';
 const { reviews, profiles, user } = schema;
 
 /** Reviews count only while visible and while their author is not banned (banning a spammer removes their ratings). */
-const visibleSql = (alias: string) => sql.raw(`${alias}.status = 'active' AND NOT EXISTS (SELECT 1 FROM user bu WHERE bu.id = ${alias}.author_user_id AND bu.banned = 1)`);
+/** A review that counts: not hidden by a moderator and not written by a banned account. */
+export const visibleSql = (alias: string) => sql.raw(`${alias}.status = 'active' AND NOT EXISTS (SELECT 1 FROM user bu WHERE bu.id = ${alias}.author_user_id AND bu.banned = 1)`);
 
 export type RatingSummary = { average: number; count: number };
 
@@ -171,7 +172,7 @@ export async function replyToReview(reviewId: string, ownerProfileId: string, bo
 }
 
 /** Site-wide totals for honest social proof on the home page. */
-export async function getCommunityStats() {
+export async function getSiteStats() {
   const row = await getDb().get<{ members: number; professionals: number; projects: number; reviews: number }>(sql`
     SELECT (SELECT COUNT(*) FROM user WHERE COALESCE(banned, 0) = 0) AS members,
            (SELECT COUNT(*) FROM profiles WHERE status = 'active' AND is_published = 1 AND intent != 'seeking_contractor') AS professionals,

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 // Relative import: drizzle-kit does not resolve the @/ alias.
-import { INTENTS as PROFILE_INTENTS, POST_KIND_VALUES as POST_KINDS, PROJECT_STATUS_VALUES as PROJECT_STATUSES } from '../../lib/community';
+import { INTENTS as PROFILE_INTENTS, PROJECT_STATUS_VALUES as PROJECT_STATUSES } from '../../lib/vocabulary';
 
 const ts = (name: string) => integer(name, { mode: 'timestamp_ms' });
 const bool = (name: string) => integer(name, { mode: 'boolean' });
@@ -136,6 +136,27 @@ export const profiles = sqliteTable(
     coverKey: text('cover_key'),
     /** What the member is on Tibay PH for; drives the directory, badges and which sections show. */
     intent: text('intent', { enum: PROFILE_INTENTS }).notNull().default('seeking_clients'),
+    /** Licence the member holds: PCAB (contractor) or PRC (architect, engineer, master plumber…). '' = none given. */
+    licenseType: text('license_type', { enum: ['', 'pcab', 'prc'] })
+      .notNull()
+      .default(''),
+    licenseNumber: text('license_number').notNull().default(''),
+    /** Set by an administrator after checking the number against the public register; cleared when the member changes it. */
+    licenseVerifiedAt: ts('license_verified_at'),
+    /** Member agreed to tips and the monthly summary of their page by email (service emails are always sent). */
+    emailUpdates: bool('email_updates').notNull().default(true),
+    /** When the one-time "finish your page" reminder went out. */
+    nudgeSentAt: ts('nudge_sent_at'),
+    /** Month (YYYY-MM, Manila) the monthly summary was last handled for, so it is sent at most once a month. */
+    lastDigestPeriod: text('last_digest_period').notNull().default(''),
+    /** Channel the member arrived through ("quotation", "profile", "invite", "fb-…", "store"); '' when unknown. */
+    signupSource: text('signup_source').notNull().default(''),
+    /** Profile of the member whose link brought this one in. Not a foreign key: the inviter may later delete their account. */
+    referredByProfileId: text('referred_by_profile_id'),
+    /** When the inviter was thanked for this member completing their page; set at most once. */
+    referralRewardedAt: ts('referral_rewarded_at'),
+    /** 1…FOUNDING_LIMIT for the first professionals to complete their page; permanent. */
+    foundingNumber: integer('founding_number'),
     /** Owner-controlled visibility in the directory. */
     isPublished: bool('is_published').notNull().default(true),
     /** Moderation state, admin-controlled. */
@@ -148,6 +169,8 @@ export const profiles = sqliteTable(
   (t) => [
     index('profiles_location_idx').on(t.province, t.city),
     index('profiles_listing_idx').on(t.status, t.isPublished, t.updatedAt),
+    index('profiles_referred_by_idx').on(t.referredByProfileId),
+    uniqueIndex('profiles_founding_number_idx').on(t.foundingNumber),
   ],
 );
 
@@ -239,114 +262,6 @@ export const projectUpdates = sqliteTable(
 );
 
 /* ------------------------------------------------------------------ */
-/* Community                                                           */
-/* ------------------------------------------------------------------ */
-
-export const posts = sqliteTable(
-  'posts',
-  {
-    id: text('id').primaryKey(),
-    profileId: text('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: POST_KINDS }).notNull().default('update'),
-    body: text('body').notNull(),
-    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
-    province: text('province').notNull().default(''),
-    city: text('city').notNull().default(''),
-    heartCount: integer('heart_count').notNull().default(0),
-    commentCount: integer('comment_count').notNull().default(0),
-    /** Moderation state, admin-controlled. */
-    status: text('status', { enum: ['active', 'hidden'] })
-      .notNull()
-      .default('active'),
-    createdAt: ts('created_at').notNull().default(now),
-    updatedAt: ts('updated_at').notNull().default(now),
-  },
-  (t) => [
-    index('posts_feed_idx').on(t.status, t.createdAt),
-    index('posts_kind_idx').on(t.kind, t.createdAt),
-    index('posts_province_idx').on(t.province, t.createdAt),
-    index('posts_profile_idx').on(t.profileId, t.createdAt),
-    index('posts_project_idx').on(t.projectId),
-  ],
-);
-
-export const postPhotos = sqliteTable(
-  'post_photos',
-  {
-    id: text('id').primaryKey(),
-    postId: text('post_id')
-      .notNull()
-      .references(() => posts.id, { onDelete: 'cascade' }),
-    profileId: text('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    key: text('key').notNull().unique(),
-    sizeBytes: integer('size_bytes').notNull(),
-    sortOrder: integer('sort_order').notNull().default(0),
-    createdAt: ts('created_at').notNull().default(now),
-  },
-  (t) => [index('post_photos_post_idx').on(t.postId, t.sortOrder), index('post_photos_profile_idx').on(t.profileId)],
-);
-
-export const postHearts = sqliteTable(
-  'post_hearts',
-  {
-    postId: text('post_id')
-      .notNull()
-      .references(() => posts.id, { onDelete: 'cascade' }),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    createdAt: ts('created_at').notNull().default(now),
-  },
-  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index('post_hearts_user_idx').on(t.userId)],
-);
-
-export const postComments = sqliteTable(
-  'post_comments',
-  {
-    id: text('id').primaryKey(),
-    postId: text('post_id')
-      .notNull()
-      .references(() => posts.id, { onDelete: 'cascade' }),
-    profileId: text('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    body: text('body').notNull(),
-    status: text('status', { enum: ['active', 'hidden'] })
-      .notNull()
-      .default('active'),
-    createdAt: ts('created_at').notNull().default(now),
-  },
-  (t) => [index('post_comments_post_idx').on(t.postId, t.createdAt), index('post_comments_profile_idx').on(t.profileId)],
-);
-
-/** In-app notifications (read on page load; no realtime push). */
-export const notifications = sqliteTable(
-  'notifications',
-  {
-    id: text('id').primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    type: text('type', { enum: ['heart', 'comment'] }).notNull(),
-    actorProfileId: text('actor_profile_id').references(() => profiles.id, { onDelete: 'cascade' }),
-    postId: text('post_id').references(() => posts.id, { onDelete: 'cascade' }),
-    readAt: ts('read_at'),
-    createdAt: ts('created_at').notNull().default(now),
-  },
-  (t) => [
-    index('notifications_user_idx').on(t.userId, t.createdAt),
-    // The unread count runs on every signed-in page: a small index of just the unread rows answers it directly.
-    index('notifications_unread_idx').on(t.userId).where(sql`${t.readAt} IS NULL`),
-    index('notifications_post_idx').on(t.postId),
-    index('notifications_actor_idx').on(t.actorProfileId),
-  ],
-);
-
-/* ------------------------------------------------------------------ */
 /* Quotations                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -386,6 +301,13 @@ export const quotations = sqliteTable(
     notes: text('notes').notNull().default(''),
     /** Unguessable token for the read-only client link (/q/<token>). NULL = not shared. */
     shareToken: text('share_token').unique(),
+    /** Opens of the client link by anyone but the owner. */
+    viewCount: integer('view_count').notNull().default(0),
+    firstViewedAt: ts('first_viewed_at'),
+    lastViewedAt: ts('last_viewed_at'),
+    /** Set when the client pressed "Accept" on the shared link; cleared when the owner edits the quotation. */
+    acceptedAt: ts('accepted_at'),
+    acceptedName: text('accepted_name').notNull().default(''),
     /** Server-computed totals in centavos. */
     subtotal: integer('subtotal').notNull(),
     discountAmount: integer('discount_amount').notNull(),
@@ -405,8 +327,8 @@ export const usageCounters = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     period: text('period').notNull(),
-    /** Quotations count per month (YYYY-MM); posts and comments per day (YYYY-MM-DD). */
-    kind: text('kind', { enum: ['quotation', 'post', 'comment'] }).notNull(),
+    /** Quotations count per month (YYYY-MM). */
+    kind: text('kind', { enum: ['quotation'] }).notNull(),
     count: integer('count').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.period, t.kind] })],
@@ -539,9 +461,6 @@ export const reports = sqliteTable(
     profileId: text('profile_id')
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
-    /** Set when a community post or comment is reported (profileId is then its author). */
-    postId: text('post_id').references(() => posts.id, { onDelete: 'cascade' }),
-    commentId: text('comment_id').references(() => postComments.id, { onDelete: 'cascade' }),
     /** Set when a review is reported (profileId is then the reviewed profile). */
     reviewId: text('review_id').references(() => reviews.id, { onDelete: 'cascade' }),
     reason: text('reason', { enum: ['spam', 'fake', 'inappropriate', 'scam', 'other'] }).notNull(),
@@ -554,7 +473,7 @@ export const reports = sqliteTable(
     resolvedAt: ts('resolved_at'),
     createdAt: ts('created_at').notNull().default(now),
   },
-  (t) => [index('reports_status_idx').on(t.status, t.createdAt), index('reports_profile_idx').on(t.profileId), index('reports_post_idx').on(t.postId), index('reports_comment_idx').on(t.commentId), index('reports_review_idx').on(t.reviewId)],
+  (t) => [index('reports_status_idx').on(t.status, t.createdAt), index('reports_profile_idx').on(t.profileId), index('reports_review_idx').on(t.reviewId)],
 );
 
 /** Quotation requests sent by visitors from a public profile. Kept so a lead survives a lost email; purged after 180 days. */

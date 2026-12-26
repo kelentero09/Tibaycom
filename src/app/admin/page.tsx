@@ -159,6 +159,30 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
             <RankedBars items={analytics.provinces} />
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Sign-up funnel</CardTitle>
+            <CardDescription>Accounts registered in the selected range. {count(analytics.funnel.invited)} came from a member’s invite or shared link.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RankedBars
+              items={[
+                { name: 'Registered', count: analytics.funnel.registered },
+                { name: 'Created a page', count: analytics.funnel.withPage },
+                { name: 'Completed their page', count: analytics.funnel.complete },
+              ]}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Where new pages came from</CardTitle>
+            <CardDescription>Pages created in the selected range, by the link that brought the member in (?src= or ?utm_source=).</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RankedBars items={analytics.sources} />
+          </CardContent>
+        </Card>
       </section>
     </div>
   );

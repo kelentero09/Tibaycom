@@ -9,12 +9,13 @@ export const LOCALE_COOKIE = 'lang';
 export const isLocale = (value: unknown): value is Locale => LOCALES.includes(value as Locale);
 
 const en = {
-  nav: { find: 'Find professionals', community: 'Community', pricing: 'Pricing', login: 'Log in', join: 'Join free', language: 'Filipino' },
+  nav: { find: 'Find professionals', pricing: 'Pricing', login: 'Log in', join: 'Join free', language: 'Filipino' },
   footer: {
     tagline: 'The online home of Filipino contractors, architects, engineers and skilled workers.',
     directory: 'Directory',
     pricing: 'Pricing',
     about: 'About',
+    builders: 'For builders',
     contact: 'Contact',
     privacy: 'Privacy Policy',
     terms: 'Terms of Service',
@@ -53,6 +54,9 @@ const en = {
     compare: 'Compare all features',
     finalTitle: 'Your next client is searching right now.',
     finalBody: 'Put your work where they can see it.',
+    membersCount: 'Joined by {count} members and growing',
+    membersFew: 'Free for every Filipino builder',
+    forBuilders: 'See what you get as a builder',
   },
   auth: {
     loginTitle: 'Welcome back',
@@ -76,7 +80,7 @@ const en = {
     title: 'Find construction professionals',
     subtitle: 'Contractors, architects, engineers and skilled workers across the Philippines.',
     emptyTitle: 'No professionals match your search',
-    emptyBody: 'Try a nearby city, a different profession, or clear the filters.',
+    emptyBody: 'Try fewer or different words, a nearby city, or clear the filters.',
   },
   pricing: {
     title: 'Pricing',
@@ -89,7 +93,7 @@ const en = {
     premiumBody: 'Be seen first by clients, and show more of your work.',
     perMonth: '/ month',
     getPremium: 'Get Premium',
-    popular: 'Most popular',
+    recommended: 'Recommended',
     payNote: 'Pay with PayPal. No automatic charges unless you choose auto-renewal.',
   },
 };
@@ -97,12 +101,13 @@ const en = {
 export type Dictionary = typeof en;
 
 const fil: Dictionary = {
-  nav: { find: 'Maghanap ng gagawa', community: 'Komunidad', pricing: 'Presyo', login: 'Mag-log in', join: 'Sumali nang libre', language: 'English' },
+  nav: { find: 'Maghanap ng gagawa', pricing: 'Presyo', login: 'Mag-log in', join: 'Sumali nang libre', language: 'English' },
   footer: {
     tagline: 'Ang online na tahanan ng mga Pilipinong contractor, arkitekto, engineer at skilled worker.',
     directory: 'Direktoryo',
     pricing: 'Presyo',
     about: 'Tungkol sa amin',
+    builders: 'Para sa mga builder',
     contact: 'Makipag-ugnayan',
     privacy: 'Patakaran sa Privacy',
     terms: 'Mga Tuntunin',
@@ -141,6 +146,9 @@ const fil: Dictionary = {
     compare: 'Ikumpara ang lahat ng feature',
     finalTitle: 'May kliyenteng naghahanap ngayon mismo.',
     finalBody: 'Ilagay ang gawa mo kung saan nila ito makikita.',
+    membersCount: '{count} na ang miyembro, at dumarami pa',
+    membersFew: 'Libre para sa bawat Pilipinong builder',
+    forBuilders: 'Tingnan ang makukuha mo bilang builder',
   },
   auth: {
     loginTitle: 'Maligayang pagbabalik',
@@ -164,11 +172,11 @@ const fil: Dictionary = {
     title: 'Maghanap ng construction professional',
     subtitle: 'Mga contractor, arkitekto, engineer at skilled worker sa buong Pilipinas.',
     emptyTitle: 'Walang tumugma sa hinahanap mo',
-    emptyBody: 'Subukan ang kalapit na lungsod, ibang propesyon, o alisin ang mga filter.',
+    emptyBody: 'Subukan ang mas kaunti o ibang salita, kalapit na lungsod, o alisin ang mga filter.',
   },
   pricing: {
     title: 'Presyo',
-    subtitle: 'Magsimula nang libre at manatiling libre hangga’t gusto mo. Mag-upgrade kapag gusto mo nang magpakita ng mas maraming gawa at magpadala ng quotation na may sarili mong brand.',
+    subtitle: 'Magsimula nang libre at manatiling libre hangga’t gusto mo. Mag-upgrade kapag gusto mong ikaw ang unang makita ng mga kliyente at maipakita ang mas marami mong gawa.',
     free: 'Libre',
     freeBody: 'Lahat ng kailangan mo para mahanap online.',
     forever: 'habambuhay',
@@ -177,7 +185,7 @@ const fil: Dictionary = {
     premiumBody: 'Mauna kang makita ng mga kliyente, at maipakita ang mas marami mong gawa.',
     perMonth: '/ buwan',
     getPremium: 'Kunin ang Premium',
-    popular: 'Pinakasikat',
+    recommended: 'Inirerekomenda',
     payNote: 'Bayad gamit ang PayPal. Walang kusang singil maliban kung piliin mo ang auto-renew.',
   },
 };

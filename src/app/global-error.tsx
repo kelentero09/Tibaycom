@@ -7,7 +7,7 @@
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0, minHeight: '100vh', display: 'grid', placeItems: 'center', fontFamily: 'system-ui, sans-serif', background: '#f5f3ee', color: '#1a1f26' }}>
+      <body style={{ margin: 0, minHeight: '100vh', display: 'grid', placeItems: 'center', fontFamily: 'system-ui, sans-serif', background: '#ffffff', color: '#1a1f26' }}>
         <main style={{ maxWidth: 420, padding: 24, textAlign: 'center' }}>
           <h1 style={{ fontSize: 22, margin: '0 0 8px' }}>Something went wrong</h1>
           <p style={{ margin: '0 0 20px', lineHeight: 1.5 }}>

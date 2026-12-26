@@ -83,7 +83,7 @@ test.describe('public site', () => {
         await page.getByRole('button', { name: /Switch language to Filipino/ }).click();
         await expect(page.locator('html')).toHaveAttribute('lang', 'fil-PH');
       }
-      for (const path of ['/', '/directory', '/community', '/pricing', '/p/santos-architects']) {
+      for (const path of ['/', '/directory', '/pricing', '/p/santos-architects']) {
         await page.goto(path);
         expect(await overflow(), `${path} overflows at 320px in ${language}`).toBeLessThanOrEqual(1);
       }
@@ -97,7 +97,7 @@ test.describe('public site', () => {
   });
 
   test('a missing page says so, keeps the site navigation and answers 404', async ({ page }) => {
-    for (const path of ['/p/this-profile-does-not-exist', '/community/this-post-does-not-exist', '/no-such-page']) {
+    for (const path of ['/p/this-profile-does-not-exist', '/no-such-page']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();

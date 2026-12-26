@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, newId, schema } from '@/server/db';
 import { getEntitlements } from '@/server/entitlements';
+import { checkMilestones } from '@/server/growth';
 import { ApiError, route } from '@/server/http';
 import { requireOwnProfile } from '@/server/profiles';
 import { deleteImages, imageUrl, putImage, readImageBody } from '@/server/storage';
@@ -32,5 +33,6 @@ export const POST = route<'user', { id: string }>({ access: 'user', limit: { nam
     await deleteImages([key]);
     throw new ApiError(402, limitMessage, 'limit_reached');
   }
+  await checkMilestones(profile.id);
   return { id, url: imageUrl(key) };
 });

@@ -164,7 +164,8 @@ export async function buildQuotationPdf(quotation: QuotationDocument, branding: 
     doc.setPage(page).setFont('helvetica', 'normal').setFontSize(8).setTextColor(...muted);
     doc.text(`${quotation.number} · Page ${page} of ${pages}`.replace('·', '-'), right, pageHeight - 10, { align: 'right' });
     // The address the document was actually made on, never a hard-coded one that may not belong to this site.
-    if (branding.showPlatformFooter) doc.text(`Made with Tibay PH${typeof window === 'undefined' ? '' : ` - ${window.location.host}`}`, margin, pageHeight - 10);
+    // It points at the builders' page: a PDF is forwarded and printed, and the people who read it are often in the trade.
+    if (branding.showPlatformFooter) doc.text(`Made with Tibay PH${typeof window === 'undefined' ? '' : ` - ${window.location.host}/for-builders`}`, margin, pageHeight - 10);
   }
   return doc;
 }

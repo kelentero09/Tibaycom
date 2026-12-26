@@ -23,7 +23,7 @@ const METRICS: Metric[] = [
   { id: 'quotationOpens', label: 'Quotations opened', chartTitle: 'Shared quotations opened by clients', icon: FileText, value: (c) => c.quotationOpens },
 ];
 
-const INK = { axis: '#585e66', grid: '#e7e3da', cursor: '#f1eee7' };
+const INK = { axis: '#585e66', grid: '#e1e4e9', cursor: '#f7f8fa' };
 const number = (value: number) => value.toLocaleString('en-PH');
 /** 45 → "45s", 120 → "2m", 125 → "2m 5s", 3600 → "1h 0m". */
 export function formatDuration(seconds: number) {

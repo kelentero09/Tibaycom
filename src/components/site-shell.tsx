@@ -1,10 +1,8 @@
 import Link from 'next/link';
 import { getSession, isAdmin } from '@/server/auth';
-import { countUnreadNotifications } from '@/server/community';
 import { getLocale, getT } from '@/server/locale';
 import { countNewInquiries, getProfileByUserId } from '@/server/profiles';
 import { countUnreadSentRequests } from '@/server/inquiries';
-import { NotificationBell } from './community/notification-bell';
 import { LanguageToggle } from './language-toggle';
 import { MainNav, MobileNav } from './mobile-nav';
 import { Button } from './ui/button';
@@ -31,14 +29,14 @@ export function Logo({ className }: { className?: string }) {
 export async function SiteHeader() {
   const [session, t, locale] = await Promise.all([getSession(), getT(), getLocale()]);
   const profile = session ? await getProfileByUserId(session.user.id) : null;
-  const [newInquiries, unreadNotifications, unreadReplies] = await Promise.all([
+  const [newInquiries, unreadReplies] = await Promise.all([
     profile && profile.intent !== 'seeking_contractor' ? countNewInquiries(profile.id) : 0,
-    session ? countUnreadNotifications(session.user.id) : 0,
     session ? countUnreadSentRequests(session.user.id) : 0,
   ]);
   const links = [
     { href: '/directory', label: t.nav.find },
-    { href: '/community', label: t.nav.community },
+    // Members already have a page; the builders' pitch is for visitors.
+    ...(session ? [] : [{ href: '/for-builders', label: t.footer.builders }]),
     { href: '/pricing', label: t.nav.pricing },
   ];
   return (
@@ -54,7 +52,6 @@ export async function SiteHeader() {
         </div>
         <div className="flex items-center gap-1">
           <LanguageToggle locale={locale} label={t.nav.language} />
-          {session && <NotificationBell initialUnread={unreadNotifications} />}
           {session ? (
             <UserMenu name={session.user.name} email={session.user.email} username={profile?.username ?? null} isAdmin={isAdmin(session.user)} newInquiries={newInquiries} unreadReplies={unreadReplies} takesRequests={profile?.intent !== 'seeking_contractor'} />
           ) : (
@@ -91,6 +88,7 @@ export async function SiteFooter() {
   const links = [
     { href: '/directory', label: t.footer.directory },
     { href: '/pricing', label: t.footer.pricing },
+    { href: '/for-builders', label: t.footer.builders },
     { href: '/about', label: t.footer.about },
     { href: '/contact', label: t.footer.contact },
     { href: '/privacy', label: t.footer.privacy },

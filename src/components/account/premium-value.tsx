@@ -18,10 +18,9 @@ export function PremiumValue({ isPremium, config, days, stats, position }: Props
   const benefits = [
     'Listed first in the directory, ahead of every free page',
     'A “Featured” badge on your listing, so clients notice you',
-    'Your new posts featured at the top of the community',
     'Statistics charts for your page: visits, time on page and requests by day, week, month and year',
     `${formatQuota(premium.projects)} projects with ${premium.photosPerProject} photos each, to show the full range of your work`,
-    `${premium.quotationsPerMonth === null ? 'Unlimited' : premium.quotationsPerMonth} quotations with your own logo`,
+    'Your own logo on every quotation, and your full quotation history to reopen and reuse',
     'A custom cover photo and no “Made with Tibay PH” on your page',
   ];
   const numbers = stats

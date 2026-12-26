@@ -22,7 +22,7 @@ type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq };
 const STORAGE_KEY = 'tibay:ads-consent';
 const CHANGE_EVENT = 'tibay:ads-consent';
 
-const PUBLIC_PATHS = /^\/(?:$|directory(?:\/|$)|pricing$|about$|contact$|community(?:\/|$)|p\/|register$|login$|privacy$|terms$)/;
+const PUBLIC_PATHS = /^\/(?:$|directory(?:\/|$)|pricing$|for-builders$|about$|contact$|p\/|register$|login$|privacy$|terms$)/;
 const isPublicPath = (path: string) => PUBLIC_PATHS.test(path);
 
 function readConsent(): Consent {

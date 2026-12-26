@@ -8,7 +8,7 @@ import { ProjectEditor } from '@/components/profile/project-editor';
 import { TimelineUpdateEditor } from '@/components/profile/timeline-editor';
 import { InquiryDialog } from '@/components/profile/visitor-tools';
 import { Badge } from '@/components/ui/misc';
-import { isProfessionalIntent, PROJECT_STATUS_LABELS, projectPeriod } from '@/lib/community';
+import { isProfessionalIntent, PROJECT_STATUS_LABELS, projectPeriod } from '@/lib/vocabulary';
 import { getSession, isAdmin } from '@/server/auth';
 import { getEnv } from '@/server/db';
 import { getFullProfile, getProjectUpdates } from '@/server/profiles';
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: `/p/${profile.username}/projects/${project.id}` },
     robots: hidden ? { index: false } : undefined,
-    openGraph: { title, description, type: 'article', url: `/p/${profile.username}/projects/${project.id}`, images: image ? [image] : undefined },
+    openGraph: { title, description, type: 'article', url: `/p/${profile.username}/projects/${project.id}`, ...(image ? { images: [image] } : {}) },
   };
 }
 

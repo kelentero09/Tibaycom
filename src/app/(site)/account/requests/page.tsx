@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MessageSquareText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge, EmptyState, PageHeader } from '@/components/ui/misc';
-import { timeAgo } from '@/lib/community';
+import { timeAgo } from '@/lib/vocabulary';
 import { requireUser } from '@/server/auth';
 import { listSentRequests } from '@/server/inquiries';
 import { imageUrl } from '@/server/storage';

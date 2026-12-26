@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb, schema } from '@/server/db';
 import { getEntitlements } from '@/server/entitlements';
+import { checkMilestones } from '@/server/growth';
 import { ApiError, route } from '@/server/http';
 import { requireOwnProfile } from '@/server/profiles';
 import { deleteImages, imageUrl, putImage, readImageBody } from '@/server/storage';
@@ -25,6 +26,7 @@ export const PUT = route({ access: 'user', limit: { name: 'upload', max: 60, win
   const previous = profile[column[kind]];
   await getDb().update(schema.profiles).set({ [column[kind]]: key, updatedAt: new Date() }).where(eq(schema.profiles.id, profile.id));
   await deleteImages([previous]);
+  if (kind === 'avatar') await checkMilestones(profile.id);
   return { url: imageUrl(key) };
 });
 

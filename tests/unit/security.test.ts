@@ -102,7 +102,7 @@ describe('entitlements', () => {
     const { pricing, limits } = DEFAULT_PLAN_CONFIG;
     expect(pricing).toEqual({ monthly: 19_900, annual: 199_000 });
     expect(pricing.monthly * 12 - pricing.annual).toBe(39_800); // "save ₱398" on the annual plan
-    expect(limits.free).toMatchObject({ projects: 3, photosPerProject: 2, quotationsPerMonth: 3, customQuotationBranding: false, quotationHistory: false, customCoverPhoto: false, removePlatformBranding: false });
+    expect(limits.free).toMatchObject({ projects: 3, photosPerProject: 2, quotationsPerMonth: null, customQuotationBranding: false, quotationHistory: false, customCoverPhoto: false, removePlatformBranding: false });
     expect(limits.premium).toMatchObject({ projects: null, photosPerProject: 10, quotationsPerMonth: null, customQuotationBranding: true, quotationHistory: true, customCoverPhoto: true, removePlatformBranding: true });
     expect(planConfigSchema.safeParse(DEFAULT_PLAN_CONFIG).success).toBe(true);
     expect(planConfigSchema.safeParse({ ...DEFAULT_PLAN_CONFIG, pricing: { monthly: 0, annual: 199_000 } }).success).toBe(false);

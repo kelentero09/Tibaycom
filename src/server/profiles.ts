@@ -1,11 +1,13 @@
 import 'server-only';
 import { cache } from 'react';
 import { and, asc, desc, eq, exists, inArray, ne, sql } from 'drizzle-orm';
+import { MIN_BIO_LENGTH } from '@/lib/completeness';
+import { professionsMatching, searchTerms } from '@/lib/search';
 import type { DirectoryQuery } from '@/lib/validation';
 import { getDb, schema } from './db';
-import { getEntitlements, premiumSql, type Entitlements } from './entitlements';
+import { getEntitlements, getPlanConfig, premiumSql, type Entitlements } from './entitlements';
 import { ApiError } from './http';
-import { getRatings, type RatingSummary } from './reviews';
+import { getRatings, visibleSql, type RatingSummary } from './reviews';
 
 const { profiles, profileProfessions, profileSpecializations, projects, projectPhotos } = schema;
 
@@ -124,7 +126,49 @@ export type DirectoryCard = Pick<ProfileRow, 'id' | 'username' | 'businessName' 
   isPremium: boolean;
   /** Average star rating, or null before the first review. */
   rating: RatingSummary | null;
+  /** An administrator confirmed the member's licence number. */
+  licenseVerified: boolean;
+  /** One of the first professionals to complete their page. */
+  foundingBuilder: boolean;
+  /** Cover photos of the newest projects, newest first: one for a free page, up to three for a Featured one. */
+  photoKeys: string[];
 };
+
+/** Work photos a Featured (Premium) card shows on the home pages; a free card shows one. Directory cards show the profile photo only. */
+export const FEATURED_CARD_PHOTOS = 3;
+
+/** Projects of this member that have at least one photo (for the page-completeness meter). */
+export const countProjectsWithPhotos = async (profileId: string) =>
+  Number((await getDb().get<{ n: number }>(sql`SELECT COUNT(DISTINCT project_id) AS n FROM project_photos WHERE profile_id = ${profileId}`))?.n ?? 0);
+
+/**
+ * The first photo of each member's newest projects, for directory cards. Only projects a visitor could open on the
+ * member's current plan are used: the newest ones, up to the plan's project limit.
+ */
+async function loadCardPhotos(cards: { id: string; isPremium: boolean }[]): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  if (!cards.length) return result;
+  const config = await getPlanConfig();
+  const rows = await getDb().all<{ profileId: string; projectId: string; key: string }>(sql`
+    SELECT ph.profile_id AS profileId, ph.project_id AS projectId, ph.key AS key
+    FROM project_photos ph JOIN projects pr ON pr.id = ph.project_id
+    WHERE ph.profile_id IN (${sql.join(cards.map((c) => sql`${c.id}`), sql`, `)})
+    ORDER BY pr.created_at DESC, pr.id DESC, ph.sort_order ASC, ph.created_at ASC`);
+  for (const card of cards) {
+    const limits = config.limits[card.isPremium ? 'premium' : 'free'];
+    if (limits.photosPerProject < 1) continue;
+    const max = Math.min(card.isPremium ? FEATURED_CARD_PHOTOS : 1, limits.projects ?? Number.POSITIVE_INFINITY);
+    const seen = new Set<string>();
+    const keys: string[] = [];
+    for (const row of rows) {
+      if (row.profileId !== card.id || seen.has(row.projectId) || keys.length >= max) continue;
+      seen.add(row.projectId);
+      keys.push(row.key);
+    }
+    if (keys.length) result.set(card.id, keys);
+  }
+  return result;
+}
 
 /** Profile photos of recently active public members, for the small avatar stack on the home page. */
 export async function getMemberAvatars(limit = 5) {
@@ -136,19 +180,43 @@ export async function getMemberAvatars(limit = 5) {
     .limit(limit);
 }
 
+/**
+ * SQL boolean (0/1): the page has everything `profileCompleteness` asks for (photo, a real bio, a contact, services and
+ * a project with photos). Used to list complete pages ahead of empty ones; keep it in step with src/lib/completeness.ts.
+ */
+export const completePageSql = sql<number>`(
+  "profiles"."avatar_key" IS NOT NULL
+  AND LENGTH(TRIM("profiles"."bio")) >= ${MIN_BIO_LENGTH}
+  AND ("profiles"."phone" <> '' OR "profiles"."messenger_url" <> '' OR "profiles"."facebook_url" <> '')
+  AND json_array_length("profiles"."services") > 0
+  AND EXISTS (SELECT 1 FROM project_photos cp WHERE cp.profile_id = "profiles"."id")
+)`;
+
+/** Members with an active page — the real number behind the "Joined by…" line on the home page. */
+export const countMembers = () => getDb().$count(profiles, eq(profiles.status, 'active'));
+
 /** Paginated directory search. Fetches one extra row instead of running a COUNT(*). */
 export async function searchDirectory(query: DirectoryQuery): Promise<{ results: DirectoryCard[]; hasMore: boolean }> {
   const db = getDb();
-  // Homeowners looking for a contractor have a profile for the community but are never listed as professionals.
+  // Homeowners looking for a contractor have an account to send requests but are never listed as professionals.
   const conditions = [eq(profiles.status, 'active'), eq(profiles.isPublished, true), ne(profiles.intent, 'seeking_contractor')];
   if (query.intent && query.intent !== 'seeking_contractor') conditions.push(eq(profiles.intent, query.intent));
-  if (query.province) conditions.push(eq(profiles.province, query.province));
-  if (query.province && query.city) conditions.push(eq(profiles.city, query.city));
-  if (query.q) {
-    const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
-    conditions.push(
-      sql`(${profiles.businessName} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM profile_professions pp WHERE pp.profile_id = ${profiles.id} AND pp.profession LIKE ${pattern} ESCAPE '\\'))`,
-    );
+  // A city search is about where the business is. A province search also finds members who listed it as a service area.
+  if (query.province && query.city) conditions.push(eq(profiles.province, query.province), eq(profiles.city, query.city));
+  else if (query.province) conditions.push(sql`(${profiles.province} = ${query.province} OR EXISTS (SELECT 1 FROM json_each(${profiles.serviceAreas}) WHERE json_each.value = ${query.province}))`);
+  // Free text is a general search: every word must appear somewhere on the page — the name, the description, a
+  // service, a trade, the place (or an area served) or a project. "roof repair Cebu" and "electrician Davao" both work.
+  for (const term of query.q ? searchTerms(query.q) : []) {
+    const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+    const like = (column: unknown) => sql`${column} LIKE ${pattern} ESCAPE '\\'`;
+    const trades = professionsMatching(term);
+    conditions.push(sql`(
+      ${like(profiles.businessName)} OR ${like(profiles.bio)} OR ${like(profiles.city)} OR ${like(profiles.province)}
+      OR ${like(profiles.services)} OR ${like(profiles.serviceAreas)}
+      OR EXISTS (SELECT 1 FROM profile_professions pp WHERE pp.profile_id = ${profiles.id} AND (${like(sql`pp.profession`)}${trades.length ? sql` OR ${inArray(sql`pp.profession`, trades)}` : sql``}))
+      OR EXISTS (SELECT 1 FROM profile_specializations ps WHERE ps.profile_id = ${profiles.id} AND ${like(sql`ps.specialization`)})
+      OR EXISTS (SELECT 1 FROM projects pj WHERE pj.profile_id = ${profiles.id} AND (${like(sql`pj.title`)} OR ${like(sql`pj.description`)} OR ${like(sql`pj.location`)}))
+    )`);
   }
   if (query.profession)
     conditions.push(
@@ -160,6 +228,21 @@ export async function searchDirectory(query: DirectoryQuery): Promise<{ results:
         db.select({ x: sql`1` }).from(profileSpecializations).where(and(eq(profileSpecializations.profileId, profiles.id), eq(profileSpecializations.specialization, query.specialization))),
       ),
     );
+
+  // The same reviews the cards count: visible ones only.
+  const average = sql`(SELECT AVG(r.rating) FROM reviews r WHERE r.profile_id = "profiles"."id" AND ${visibleSql('r')})`;
+  const reviewCount = sql`(SELECT COUNT(*) FROM reviews r WHERE r.profile_id = "profiles"."id" AND ${visibleSql('r')})`;
+  const name = sql`${profiles.businessName} COLLATE NOCASE`;
+  const order = {
+    // Pages without any review go last whichever way the ratings are sorted.
+    rating_high: [sql`${average} DESC NULLS LAST`, sql`${reviewCount} DESC`, sql`${name} ASC`],
+    rating_low: [sql`${average} ASC NULLS LAST`, sql`${reviewCount} DESC`, sql`${name} ASC`],
+    reviews: [sql`${reviewCount} DESC`, sql`${average} DESC NULLS LAST`, sql`${name} ASC`],
+    name_az: [sql`${name} ASC`],
+    name_za: [sql`${name} DESC`],
+    // Premium members rank first; within each group complete pages lead, then the most recently updated.
+    default: [desc(premiumSql('profiles')), desc(completePageSql), desc(profiles.updatedAt)],
+  }[query.sort ?? 'default'];
 
   const rows = await db
     .select({
@@ -173,20 +256,21 @@ export async function searchDirectory(query: DirectoryQuery): Promise<{ results:
       logoKey: profiles.logoKey,
       yearsExperience: profiles.yearsExperience,
       intent: profiles.intent,
+      licenseVerifiedAt: profiles.licenseVerifiedAt,
+      foundingNumber: profiles.foundingNumber,
       isPremium: premiumSql('profiles'),
     })
     .from(profiles)
     .where(and(...conditions))
-    // Premium members rank first; within each group the most recently updated profiles lead.
-    .orderBy(desc(premiumSql('profiles')), desc(profiles.updatedAt), desc(profiles.id))
+    .orderBy(...order, desc(profiles.id))
     .limit(DIRECTORY_PAGE_SIZE + 1)
     .offset((query.page - 1) * DIRECTORY_PAGE_SIZE);
 
   const page = rows.slice(0, DIRECTORY_PAGE_SIZE);
   const ids = page.map((r) => r.id);
-  const [tags, ratings] = await Promise.all([loadTags(ids), getRatings(ids)]);
+  const [tags, ratings, photos] = await Promise.all([loadTags(ids), getRatings(ids), loadCardPhotos(page.map((r) => ({ id: r.id, isPremium: !!r.isPremium })))]);
   return {
-    results: page.map((r) => ({ ...r, isPremium: !!r.isPremium, professions: tags.professions.get(r.id) ?? [], rating: ratings.get(r.id) ?? null })),
+    results: page.map(({ licenseVerifiedAt, foundingNumber, ...r }) => ({ ...r, isPremium: !!r.isPremium, licenseVerified: !!licenseVerifiedAt, foundingBuilder: foundingNumber !== null, professions: tags.professions.get(r.id) ?? [], rating: ratings.get(r.id) ?? null, photoKeys: photos.get(r.id) ?? [] })),
     hasMore: rows.length > DIRECTORY_PAGE_SIZE,
   };
 }
