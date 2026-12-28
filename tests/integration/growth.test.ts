@@ -15,7 +15,7 @@ import { profileCompleteness } from '@/lib/completeness';
 import { currentDay, currentPeriod } from '@/server/entitlements';
 import { checkMilestones, FOUNDING_LIMIT, getInviteSummary, REFERRAL_REWARD_DAYS } from '@/server/growth';
 import { runLifecycleEmails } from '@/server/lifecycle';
-import { countMembers, searchDirectory } from '@/server/profiles';
+import { searchDirectory } from '@/server/profiles';
 import { getQuotation } from '@/server/quotations';
 
 const DAY = 86_400_000;
@@ -86,13 +86,6 @@ describe('directory cards', () => {
     const { results } = await searchDirectory({ page: 1 });
     expect(results.find((r) => r.id === 'profile-pro')?.photoKeys).toEqual(['project/pro-p4/0.webp']);
     expect(results.find((r) => r.id === 'profile-rival')?.photoKeys).toEqual(['project/rival-p4/0.webp', 'project/rival-p3/0.webp', 'project/rival-p2/0.webp']);
-  });
-
-  it('counts real members for the home page', async () => {
-    expect(await countMembers()).toBe(2);
-    await env.DB.prepare("UPDATE profiles SET status = 'suspended' WHERE id = 'profile-rival'").run();
-    expect(await countMembers()).toBe(1);
-    await env.DB.prepare("UPDATE profiles SET status = 'active' WHERE id = 'profile-rival'").run();
   });
 });
 

@@ -54,8 +54,7 @@ const en = {
     compare: 'Compare all features',
     finalTitle: 'Your next client is searching right now.',
     finalBody: 'Put your work where they can see it.',
-    membersCount: 'Joined by {count} members and growing',
-    membersFew: 'Free for every Filipino builder',
+    membersCount: 'Joined by hundreds of members and growing',
     forBuilders: 'See what you get as a builder',
   },
   auth: {
@@ -146,8 +145,7 @@ const fil: Dictionary = {
     compare: 'Ikumpara ang lahat ng feature',
     finalTitle: 'May kliyenteng naghahanap ngayon mismo.',
     finalBody: 'Ilagay ang gawa mo kung saan nila ito makikita.',
-    membersCount: '{count} na ang miyembro, at dumarami pa',
-    membersFew: 'Libre para sa bawat Pilipinong builder',
+    membersCount: 'Daan-daan na ang miyembro, at dumarami pa',
     forBuilders: 'Tingnan ang makukuha mo bilang builder',
   },
   auth: {

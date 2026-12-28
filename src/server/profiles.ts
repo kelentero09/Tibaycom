@@ -192,9 +192,6 @@ export const completePageSql = sql<number>`(
   AND EXISTS (SELECT 1 FROM project_photos cp WHERE cp.profile_id = "profiles"."id")
 )`;
 
-/** Members with an active page — the real number behind the "Joined by…" line on the home page. */
-export const countMembers = () => getDb().$count(profiles, eq(profiles.status, 'active'));
-
 /** Paginated directory search. Fetches one extra row instead of running a COUNT(*). */
 export async function searchDirectory(query: DirectoryQuery): Promise<{ results: DirectoryCard[]; hasMore: boolean }> {
   const db = getDb();

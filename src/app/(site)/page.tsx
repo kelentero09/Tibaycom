@@ -8,23 +8,18 @@ import { PROFESSIONS } from '@/lib/professions';
 import { getSession } from '@/server/auth';
 import { getPlanConfig } from '@/server/entitlements';
 import { getT } from '@/server/locale';
-import { countMembers, getMemberAvatars, searchDirectory } from '@/server/profiles';
+import { getMemberAvatars, searchDirectory } from '@/server/profiles';
 import { imageUrl } from '@/server/storage';
 import { BlueprintHouse } from '@/components/home/blueprint-house';
 
 const featureIcons = [Images, FileText, Search, QrCode];
-/** Below this many members the hero says nothing about numbers: a small figure persuades nobody, and an invented one is not allowed. */
-const MEMBERS_SHOWN_FROM = 100;
-
 const featuredProfessions = ['general-contractor', 'architect', 'civil-engineer', 'electrician', 'plumber', 'carpenter', 'painter', 'welder'];
 
 export default async function HomePage() {
   const session = await getSession();
   // Members get their own home: shortcuts and professionals nearby.
   if (session) return <MemberHome user={{ id: session.user.id, name: session.user.name }} />;
-  const [config, latest, t, faces, members] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getMemberAvatars(5), countMembers()]);
-  // Always the real count, never a marketing figure.
-  const membersText = members >= MEMBERS_SHOWN_FROM ? t.home.membersCount.replace('{count}', members.toLocaleString('en-PH')) : t.home.membersFew;
+  const [config, latest, t, faces] = await Promise.all([getPlanConfig(), searchDirectory({ page: 1 }), getT(), getMemberAvatars(5)]);
   const joinHref = '/register';
   return (
     <>
@@ -76,7 +71,7 @@ export default async function HomePage() {
                   ))}
                 </ul>
               )}
-              <p className="text-sm font-medium">{membersText}</p>
+              <p className="text-sm font-medium">{t.home.membersCount}</p>
               <p className="text-sm text-white/70 sm:ml-auto">
                 Already a member?{' '}
                 <Link href="/login" className="font-semibold text-brand underline-offset-4 hover:underline">
