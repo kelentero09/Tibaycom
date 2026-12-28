@@ -276,3 +276,27 @@ describe('getting the first users', () => {
     expect(await count('SELECT COUNT(*) AS n FROM profiles WHERE founding_number IS NOT NULL')).toBe(FOUNDING_LIMIT);
   });
 });
+
+describe('sample data', () => {
+  it('is removed by an administrator without touching real members', async () => {
+    await createUser('demo_u_sample');
+    await createProfile('demo_u_sample', 'sample-builder');
+    await addProject('profile-demo_u_sample', 'demo_proj_0001', Date.now(), 1);
+    await env.BUCKET.put('project/demo_u_sample/de0de0de-1111-4111-8111-111111111111.jpg', new Uint8Array([1]));
+    await env.BUCKET.put('project/pro/11111111-1111-4111-8111-111111111111.webp', new Uint8Array([1]));
+    const realUsers = await count("SELECT COUNT(*) AS n FROM user WHERE id NOT LIKE 'demo%'");
+
+    expect((await call(adminAction, { as: 'pro', body: {}, params: { action: 'demo.remove' } })).status).toBe(403);
+    expect(await count("SELECT COUNT(*) AS n FROM user WHERE id = 'demo_u_sample'")).toBe(1);
+
+    expect((await call(adminAction, { as: 'admin', body: {}, params: { action: 'demo.remove' } })).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM user WHERE id LIKE 'demo%'")).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM profiles WHERE id = 'profile-demo_u_sample'")).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM projects WHERE id = 'demo_proj_0001'")).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM user WHERE id NOT LIKE 'demo%'")).toBe(realUsers);
+    expect(await count("SELECT COUNT(*) AS n FROM profiles WHERE id = 'profile-pro'")).toBe(1);
+    expect((await env.BUCKET.list({ prefix: 'project/demo_u_' })).objects).toHaveLength(0);
+    expect(await env.BUCKET.head('project/pro/11111111-1111-4111-8111-111111111111.webp')).not.toBeNull();
+    expect(await one<{ metadata: string }>("SELECT metadata FROM audit_logs WHERE action = 'admin.demo.remove'")).toMatchObject({ metadata: expect.stringContaining('"members":1') });
+  });
+});

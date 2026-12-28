@@ -18,6 +18,7 @@ import { joinLink } from '@/lib/attribution';
 import { INTENT_INFO, isProfessionalIntent, PROJECT_STATUS_LABELS, projectPeriod } from '@/lib/vocabulary';
 import { profileCompleteness } from '@/lib/completeness';
 import { isProfession, professionLabel } from '@/lib/professions';
+import { isSampleId } from '@/lib/sample';
 import { LICENSE_LABELS } from '@/lib/validation';
 import { getSession, isAdmin } from '@/server/auth';
 import { getEnv } from '@/server/db';
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${profile.businessName} — ${roles || 'Construction professional'}${place ? ` in ${place}` : ''}`;
   const description = (profile.bio || `View projects and request a quotation from ${profile.businessName} on Tibay PH.`).slice(0, 160);
   const image = imageUrl(profile.coverKey ?? profile.logoKey ?? profile.avatarKey);
-  const hidden = profile.status !== 'active' || !profile.isPublished;
+  const hidden = profile.status !== 'active' || !profile.isPublished || isSampleId(profile.id);
   return {
     title,
     description,
@@ -170,12 +171,25 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     telephone: profile.phone || undefined,
     address: place ? { '@type': 'PostalAddress', addressLocality: profile.city, addressRegion: profile.province, addressCountry: 'PH' } : undefined,
     areaServed: profile.serviceAreas.length ? profile.serviceAreas : undefined,
-    aggregateRating: reviewSummary?.count ? { '@type': 'AggregateRating', ratingValue: reviewSummary.average, bestRating: 5, worstRating: 1, reviewCount: reviewSummary.count } : undefined,
+    aggregateRating:
+      reviewSummary?.count && !isSampleId(profile.id) ? { '@type': 'AggregateRating', ratingValue: reviewSummary.average, bestRating: 5, worstRating: 1, reviewCount: reviewSummary.count } : undefined,
+  };
+  /** Home › Professionals › (first profession) › this business: the trail search results show above the title. */
+  const crumbs = [
+    { name: 'Tibay PH', url: `${env.PUBLIC_SITE_URL}/` },
+    { name: 'Professionals', url: `${env.PUBLIC_SITE_URL}/directory` },
+    ...(professions[0] ? [{ name: `${professionLabel(professions[0])}s`, url: `${env.PUBLIC_SITE_URL}/directory?profession=${professions[0]}` }] : []),
+    { name: profile.businessName, url: pageUrl },
+  ];
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, name: crumb.name, item: crumb.url })),
   };
 
   return (
     <>
-      {professional && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />}
+      {professional && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumbLd]).replace(/</g, '\\u003c') }} />}
 
       {!isOwner && <StatBeacon username={profile.username} />}
 

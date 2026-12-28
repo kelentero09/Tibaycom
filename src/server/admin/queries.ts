@@ -130,7 +130,7 @@ export async function getSystemHealth() {
       `SELECT (SELECT COUNT(*) FROM user) AS users, (SELECT COUNT(*) FROM profiles) AS profiles, (SELECT COUNT(*) FROM projects) AS projects,
               (SELECT COUNT(*) FROM project_photos) AS photos, (SELECT COALESCE(SUM(size_bytes), 0) FROM project_photos) AS photoBytes,
               (SELECT COUNT(*) FROM quotations) AS quotations, (SELECT COUNT(*) FROM payments) AS payments, (SELECT COUNT(*) FROM audit_logs) AS auditLogs,
-              (SELECT COUNT(*) FROM session) AS sessions,
+              (SELECT COUNT(*) FROM session) AS sessions, (SELECT COUNT(*) FROM user WHERE id LIKE 'demo\\_%' ESCAPE '\\') AS demoUsers,
               (SELECT MAX(created_at) FROM audit_logs WHERE action = 'maintenance.daily') AS lastMaintenance,
               (SELECT MAX(received_at) FROM webhook_events) AS lastWebhook`,
     )

@@ -10,8 +10,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { profiles, profileProfessions } = schema;
   const db = getDb();
   // Only professionals are listed: homeowners have an account to send requests, not a page worth finding in search.
-  const listed = and(eq(profiles.status, 'active'), eq(profiles.isPublished, true), ne(profiles.intent, 'seeking_contractor'));
-  const [rows, usedProfessions, usedProvinces, usedPairs] = await Promise.all([
+  // Sample profiles (ids starting `demo_`) are left out: they are removed later, and a sitemap full of pages that
+  // then return 404 costs the site its standing with search engines.
+  const listed = and(eq(profiles.status, 'active'), eq(profiles.isPublished, true), ne(profiles.intent, 'seeking_contractor'), sql`${profiles.id} NOT LIKE 'demo\\_%' ESCAPE '\\'`);
+  const [rows, usedProfessions, usedProvinces, usedPairs, projectRows] = await Promise.all([
     // Sitemap protocol allows 50,000 URLs per file; split into a sitemap index if the directory outgrows this.
     db.select({ username: profiles.username, updatedAt: profiles.updatedAt }).from(profiles).where(listed).orderBy(desc(profiles.updatedAt)).limit(40_000),
     // Profession pages are only worth a crawl when someone is listed under them: an empty page is a dead end.
@@ -34,6 +36,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .where(and(listed, ne(profiles.province, '')))
       .groupBy(profileProfessions.profession, profiles.province)
       .limit(5_000),
+    // Each project has its own page with photos and a description: often the page that matches a search best.
+    db
+      .select({ id: schema.projects.id, username: profiles.username, updatedAt: schema.projects.updatedAt })
+      .from(schema.projects)
+      .innerJoin(profiles, eq(profiles.id, schema.projects.profileId))
+      .where(listed)
+      .orderBy(desc(schema.projects.updatedAt))
+      .limit(5_000),
   ]);
   const professionUpdated = new Map(usedProfessions.map((row) => [row.profession, row.updatedAt]));
   const knownProfessions = new Set(PROFESSIONS.map((p) => p.slug));
@@ -47,5 +57,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...usedProvinces.map((row) => ({ url: directoryUrl({ province: row.province }), lastModified: new Date(row.updatedAt), changeFrequency: 'daily' as const })),
     ...usedPairs.filter((row) => knownProfessions.has(row.profession)).map((row) => ({ url: directoryUrl({ profession: row.profession, province: row.province }), lastModified: new Date(row.updatedAt), changeFrequency: 'weekly' as const })),
     ...rows.map((row) => ({ url: `${base}/p/${row.username}`, lastModified: row.updatedAt, changeFrequency: 'weekly' as const })),
+    ...projectRows.map((row) => ({ url: `${base}/p/${row.username}/projects/${row.id}`, lastModified: row.updatedAt, changeFrequency: 'monthly' as const })),
   ];
 }

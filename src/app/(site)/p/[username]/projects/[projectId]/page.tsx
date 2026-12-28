@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${project.title} — ${profile.businessName}`;
   const description = (project.description || `A ${PROJECT_STATUS_LABELS[project.status].toLowerCase()} project by ${profile.businessName}${project.location ? ` in ${project.location}` : ''}.`).slice(0, 160);
   const image = imageUrl(project.photos[0]?.key ?? null);
-  const hidden = profile.status !== 'active' || !profile.isPublished;
+  const hidden = profile.status !== 'active' || !profile.isPublished || profile.id.startsWith('demo_'); // sample content is never indexed (see lib/sample.ts)
   return {
     title,
     description,

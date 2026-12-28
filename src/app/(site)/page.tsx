@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Check, FileText, Images, QrCode, Search } from 'lucide-react';
 import { MemberHome } from '@/components/home/member-home';
@@ -6,6 +7,7 @@ import { ProfessionalCard } from '@/components/professional-card';
 import { Button } from '@/components/ui/button';
 import { PROFESSIONS } from '@/lib/professions';
 import { getSession } from '@/server/auth';
+import { getEnv } from '@/server/db';
 import { getPlanConfig } from '@/server/entitlements';
 import { getT } from '@/server/locale';
 import { getMemberAvatars, searchDirectory } from '@/server/profiles';
@@ -15,6 +17,25 @@ import { BlueprintHouse } from '@/components/home/blueprint-house';
 const featureIcons = [Images, FileText, Search, QrCode];
 const featuredProfessions = ['general-contractor', 'architect', 'civil-engineer', 'electrician', 'plumber', 'carpenter', 'painter', 'welder'];
 
+export const metadata: Metadata = { alternates: { canonical: '/' } };
+
+/** Tells search engines what the site is, who runs it, and that it can be searched (the sitelinks search box). */
+function siteJsonLd(base: string) {
+  return [
+    { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${base}/#organization`, name: 'Tibay PH', url: `${base}/`, logo: `${base}/apple-icon.png`, areaServed: 'PH' },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      '@id': `${base}/#website`,
+      name: 'Tibay PH',
+      url: `${base}/`,
+      inLanguage: ['en-PH', 'fil-PH'],
+      publisher: { '@id': `${base}/#organization` },
+      potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${base}/directory?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
+    },
+  ];
+}
+
 export default async function HomePage() {
   const session = await getSession();
   // Members get their own home: shortcuts and professionals nearby.
@@ -23,6 +44,7 @@ export default async function HomePage() {
   const joinHref = '/register';
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(getEnv().PUBLIC_SITE_URL)).replace(/</g, '\\u003c') }} />
       <section className="relative overflow-hidden bg-primary text-primary-foreground">
         <div className="bg-blueprint-dark pointer-events-none absolute inset-0" aria-hidden />
         <div className="container-page relative grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr]">

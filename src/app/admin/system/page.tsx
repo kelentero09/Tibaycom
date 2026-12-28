@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, PageHeader } from '@/components/ui/misc';
+import { RemoveDemoButton } from '@/components/admin/remove-demo-button';
 import { TestAlertButton } from '@/components/admin/test-alert-button';
 import { getSystemHealth } from '@/server/admin/queries';
 import { ALERT_LABELS, alertChannels, listAlerts } from '@/server/alerts';
@@ -60,7 +61,7 @@ export default async function AdminSystemPage() {
     { label: 'Daily maintenance', ok: !!counts.lastMaintenance && isRecent(n('lastMaintenance'), 36), detail: `Last run: ${when(counts.lastMaintenance)}` },
   ];
   const rows: [string, number][] = [
-    ['Users', n('users')], ['Profiles', n('profiles')], ['Projects', n('projects')], ['Photos', n('photos')],
+    ['Users', n('users')], ['Real members', n('users') - n('demoUsers')], ['Profiles', n('profiles')], ['Projects', n('projects')], ['Photos', n('photos')],
     ['Quotations', n('quotations')], ['Payments', n('payments')], ['Active sessions', n('sessions')], ['Audit log entries', n('auditLogs')],
   ];
 
@@ -105,6 +106,23 @@ export default async function AdminSystemPage() {
           </CardContent>
         </Card>
       </div>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="grid gap-1">
+              <CardTitle className="flex items-center gap-2">
+                Sample data <Badge variant={n('demoUsers') ? 'warning' : 'success'}>{n('demoUsers') ? 'On' : 'Off'}</Badge>
+              </CardTitle>
+              <CardDescription>
+                {n('demoUsers')
+                  ? `${n('demoUsers').toLocaleString('en-PH')} sample members are listed alongside ${(n('users') - n('demoUsers')).toLocaleString('en-PH')} real ones. Removing them deletes their profiles, projects, photos and reviews for good; real members are not touched.`
+                  : `No sample members. All ${n('users').toLocaleString('en-PH')} accounts are real.`}
+              </CardDescription>
+            </div>
+            {n('demoUsers') > 0 && <RemoveDemoButton count={n('demoUsers')} />}
+          </div>
+        </CardHeader>
+      </Card>
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">

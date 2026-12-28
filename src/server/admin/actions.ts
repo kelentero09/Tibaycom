@@ -10,6 +10,7 @@ import { getDb, schema } from '../db';
 import { grantPremiumDays, PLAN_SETTINGS_KEY } from '../entitlements';
 import { ApiError } from '../http';
 import { deleteImages } from '../storage';
+import { removeDemoData } from './demo';
 
 const id = z.string().min(1).max(64);
 
@@ -30,6 +31,7 @@ export const adminActionSchemas = {
   'subscription.revoke': z.object({ userId: id }),
   'settings.plans': planConfigSchema,
   'alert.test': z.object({}),
+  'demo.remove': z.object({}),
 } as const;
 
 export type AdminAction = keyof typeof adminActionSchemas;
@@ -153,6 +155,7 @@ const handlers: Handlers = {
     await reportProblem('test', `Test alert requested by ${admin.email}. If you can read this, alerting works.`);
     return { targetType: 'alert', targetId: 'test' };
   },
+  'demo.remove': async () => ({ targetType: 'demo', targetId: 'sample-data', metadata: await removeDemoData() }),
   'settings.plans': async (config, { admin }) => {
     await getDb()
       .insert(schema.settings)
